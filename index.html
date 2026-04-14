@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syntax Masterclass Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&display=swap');
+        body { font-family: sans-serif; overflow: hidden; background-color: #faf9f6; touch-action: none; user-select: none; }
+        
+        /* 뷰 전환용 클래스 */
+        .view-hidden { display: none !important; }
+        
+        /* 커스텀 폰트 */
+        .font-serif { font-family: 'Playfair Display', serif; }
+        
+        /* 그리기 애니메이션 */
+        .draw-shape-anim {
+            stroke-dasharray: 6000;
+            stroke-dashoffset: 6000;
+            animation: drawCleanMotion 0.35s ease-out forwards;
+        }
+        @keyframes drawCleanMotion {
+            0% { stroke-dashoffset: 6000; opacity: 0; }
+            10% { opacity: 1; }
+            100% { stroke-dashoffset: 0; opacity: 1; }
+        }
+
+        /* 텍스트 청크 등장 애니메이션 */
+        .chunk-transition { transition: all 0.7s ease; }
+        .chunk-visible { opacity: 1; transform: translateY(0); }
+        .chunk-hidden { opacity: 0; transform: translateY(16px); }
+        .chunk-hidden-title { opacity: 0; transform: translateY(-8px); }
+
+        /* 커스텀 스크롤바 */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* 보카 스크롤바 (얇은 버전) */
+        .voca-scroll::-webkit-scrollbar { width: 4px; }
+    </style>
+</head>
+<body class="text-slate-800">
+
+    <!-- 모달 컨테이너 -->
+    <div id="custom-modal" class="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 backdrop-blur-sm view-hidden transition-opacity">
+        <div class="bg-white p-6 rounded-xl shadow-2xl w-80 text-center border border-slate-200 transform scale-95 transition-transform duration-200" id="modal-content-box">
+            <p id="modal-message" class="mb-6 text-slate-700 font-medium text-sm leading-relaxed"></p>
+            <div class="flex justify-center gap-3">
+                <button id="modal-cancel" class="px-5 py-2.5 bg-slate-100 text-slate-600 rounded-lg text-xs font-bold tracking-widest hover:bg-slate-200 transition-colors view-hidden">취소</button>
+                <button id="modal-ok" class="px-5 py-2.5 bg-[#1e293b] text-white rounded-lg text-xs font-bold tracking-widest hover:bg-[#0f172a] transition-colors">확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- [1] LOBBY VIEW -->
+    <div id="lobby-view" class="flex flex-col items-center justify-center h-screen w-full p-10 view-hidden">
+        <h1 class="text-4xl font-serif mb-2 text-[#1e293b] tracking-wider">Syntax Masterclass Pro</h1>
+        <p class="text-[#8b7355] mb-10 tracking-[0.2em] text-xs font-bold uppercase">Integrated Lecture Management System</p>
+        
+        <div class="w-full max-w-4xl bg-white rounded-xl shadow-xl overflow-hidden border border-slate-200 flex flex-col h-[500px]">
+            <div class="flex justify-between items-center bg-slate-50 p-6 border-b border-slate-200">
+                <div class="flex items-center gap-4">
+                    <h2 class="font-bold text-slate-700 tracking-widest text-sm uppercase">My Courses</h2>
+                    <div class="flex gap-3 border-l border-slate-300 pl-4 ml-2">
+                        <button onclick="document.getElementById('import-file').click()" class="text-[11px] text-slate-500 hover:text-slate-800 underline font-medium cursor-pointer">데이터 불러오기 (Upload)</button>
+                        <button onclick="handleExport()" class="text-[11px] text-slate-500 hover:text-slate-800 underline font-medium cursor-pointer">데이터 내보내기 (Save)</button>
+                        <input type="file" id="import-file" accept=".json" onchange="handleImport(event)" style="display: none;" />
+                    </div>
+                </div>
+                <button onclick="switchView('editor')" class="px-6 py-2 bg-[#1e293b] text-white rounded text-xs font-bold tracking-widest hover:bg-[#0f172a] transition-all cursor-pointer shadow-md">+ 새 강의 만들기</button>
+            </div>
+            <div id="lobby-lectures" class="flex-1 overflow-y-auto p-6 flex flex-col gap-4">
+                <!-- 강의 목록 렌더링 영역 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- [2] EDITOR VIEW -->
+    <div id="editor-view" class="flex flex-col items-center justify-center h-screen w-full p-10 view-hidden">
+        <div class="w-full max-w-4xl bg-white rounded-xl shadow-xl flex flex-col h-full max-h-[800px] border border-slate-100 overflow-hidden">
+            <div class="flex justify-between items-center bg-slate-50 p-6 border-b border-slate-200">
+                <h2 class="font-bold text-slate-700 tracking-widest text-sm uppercase">Course Editor</h2>
+                <div class="flex gap-2">
+                    <button onclick="loadExample()" class="px-4 py-2 bg-slate-200 text-slate-600 rounded text-xs font-bold tracking-widest hover:bg-slate-300 transition-colors cursor-pointer">예제 로드</button>
+                    <button onclick="switchView('lobby')" class="px-4 py-2 bg-slate-200 text-slate-600 rounded text-xs font-bold tracking-widest hover:bg-slate-300 transition-colors cursor-pointer">취소</button>
+                    <button id="btn-save-course" onclick="handleSave()" class="px-6 py-2 bg-[#c29d5f] text-white rounded text-xs font-bold tracking-widest hover:bg-[#b08b4d] transition-colors cursor-pointer shadow-md">저장 및 TTS 추출</button>
+                </div>
+            </div>
+            <div class="p-6 flex flex-col flex-1">
+                <input type="text" id="editor-title" placeholder="강의 제목" class="w-full text-2xl font-serif p-4 mb-4 border rounded outline-none focus:border-[#c29d5f] transition-colors bg-white cursor-text select-text pointer-events-auto" />
+                <textarea id="editor-json" placeholder="JSON 데이터를 입력하세요..." class="w-full flex-1 p-4 font-mono text-sm bg-slate-800 text-green-400 rounded outline-none resize-none cursor-text select-text pointer-events-auto leading-relaxed"></textarea>
+            </div>
+            <!-- 프로그레스 바 영역 -->
+            <div id="editor-progress-container" class="view-hidden h-2 bg-slate-100 w-full">
+                <div id="editor-progress-bar" class="h-full bg-[#c29d5f] w-0 transition-all duration-300"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [3] PLAYER VIEW -->
+    <div id="player-view" class="relative w-full h-screen bg-slate-900 overflow-hidden view-hidden" style="touch-action: none;">
+        <div id="player-loading" class="absolute inset-0 flex items-center justify-center bg-[#faf9f6] z-[200]">
+            <div class="flex flex-col items-center">
+                <h1 class="text-2xl font-serif text-[#1e293b] animate-pulse mb-4">Loading Course Data & Audio...</h1>
+                <p class="text-slate-500 text-sm">긴 강의의 경우 잠시만 기다려주세요.</p>
+            </div>
+        </div>
+
+        <div id="player-container" class="absolute bg-[#fcfbf9] flex flex-col shadow-2xl overflow-hidden" style="width: 1920px; height: 1080px; left: 50%; top: 50%; transform: translate(-50%, -50%); transform-origin: center;">
+            
+            <!-- 캔버스 및 SVG 레이어 -->
+            <canvas id="main-canvas" class="absolute inset-0 z-[50] pointer-events-auto cursor-none"></canvas>
+            <canvas id="laser-canvas" class="absolute inset-0 z-[45] pointer-events-none"></canvas>
+            <canvas id="temp-canvas" class="absolute inset-0 z-[40] pointer-events-none"></canvas>
+            <svg id="svg-layer" class="absolute inset-0 z-[38] pointer-events-none" width="1920" height="1080" viewBox="0 0 1920 1080"></svg>
+            <canvas id="spotlight-canvas" class="absolute inset-0 z-[36] pointer-events-none"></canvas>
+            
+            <!-- 메인 컨텐츠 영역 -->
+            <main class="absolute top-0 left-12 right-12 bottom-[260px] flex justify-center items-center z-[30] pointer-events-none opacity-100 overflow-visible">
+                <div id="player-content" class="flex flex-wrap justify-center content-center items-stretch gap-x-10 gap-y-14 w-full max-w-[1650px] mx-auto pointer-events-auto transition-transform duration-300 pt-6">
+                    <!-- 청크 데이터 렌더링 영역 -->
+                </div>
+            </main>
+            
+            <footer class="absolute bottom-0 left-0 right-0 h-[260px] bg-slate-50 border-t border-slate-200 flex justify-between items-center px-16 z-[35] pointer-events-none shadow-[0_-10px_40px_rgba(0,0,0,0.02)]">
+                <div class="flex-1 flex pr-10 h-full items-center">
+                    <div id="footer-tip-container" class="flex-1 transition-all duration-500 opacity-0 -translate-x-4">
+                        <span class="block font-sans text-[18px] font-bold text-slate-400 tracking-[0.2em] uppercase mb-4">Instructor's Note</span>
+                        <p id="footer-tip-text" class="font-sans text-[28px] text-slate-600 leading-relaxed font-light pr-6"></p>
+                    </div>
+                    <div id="footer-voca-container" class="w-[450px] border-l border-slate-200 pl-14 shrink-0 transition-all duration-500 delay-100 opacity-0">
+                        <!-- 단어 렌더링 영역 -->
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <script>
+        const apiKey = ""; // Canvas 환경에서 런타임에 주입됨
+
+        let modalCallback = null;
+        const modalContainer = document.getElementById('custom-modal');
+        const modalMsg = document.getElementById('modal-message');
+        const btnCancel = document.getElementById('modal-cancel');
+        const btnOk = document.getElementById('modal-ok');
+        const modalContentBox = document.getElementById('modal-content-box');
+
+        function showModal(message, isConfirm = false, onConfirm = null) {
+            modalMsg.textContent = message;
+            modalCallback = onConfirm;
+            
+            if (isConfirm) {
+                btnCancel.classList.remove('view-hidden');
+                btnOk.classList.replace('bg-[#1e293b]', 'bg-rose-500');
+                btnOk.classList.replace('hover:bg-[#0f172a]', 'hover:bg-rose-600');
+            } else {
+                btnCancel.classList.add('view-hidden');
+                btnOk.classList.replace('bg-rose-500', 'bg-[#1e293b]');
+                btnOk.classList.replace('hover:bg-rose-600', 'hover:bg-[#0f172a]');
+            }
+
+            modalContainer.classList.remove('view-hidden');
+            setTimeout(() => modalContentBox.classList.remove('scale-95'), 10);
+        }
+
+        function closeModal() {
+            modalContentBox.classList.add('scale-95');
+            setTimeout(() => modalContainer.classList.add('view-hidden'), 200);
+        }
+
+        btnCancel.addEventListener('click', closeModal);
+        btnOk.addEventListener('click', () => {
+            if (modalCallback) modalCallback();
+            closeModal();
+        });
+
+        // Database
+        const DB_NAME = 'MasterclassLocalDB';
+        const DB_VERSION = 2;
+        const STORE_AUDIO = 'audioCache';
+        const STORE_LECTURES = 'lectures';
+
+        const initDB = () => {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(STORE_LECTURES)) db.createObjectStore(STORE_LECTURES, { keyPath: 'id' });
+                    if (!db.objectStoreNames.contains(STORE_AUDIO)) {
+                        db.createObjectStore(STORE_AUDIO, { keyPath: 'id' });
+                    } else if (e.oldVersion < 2) {
+                        db.deleteObjectStore(STORE_AUDIO);
+                        db.createObjectStore(STORE_AUDIO, { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        };
+
+        const dbOp = async (storeName, mode, callback) => {
+            const db = await initDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(storeName, mode);
+                const store = tx.objectStore(storeName);
+                let request;
+                try { request = callback(store); } catch(e) { reject(e); return; }
+                if (request) {
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                } else {
+                    tx.oncomplete = () => resolve();
+                    tx.onerror = () => reject(tx.error);
+                }
+            });
+        };
+
+        const dbSet = (storeName, value) => dbOp(storeName, 'readwrite', store => store.put(value));
+        const dbGet = (storeName, key) => dbOp(storeName, 'readonly', store => store.get(key));
+        const dbDel = (storeName, key) => dbOp(storeName, 'readwrite', store => store.delete(key));
+        const dbGetAll = (storeName) => dbOp(storeName, 'readonly', store => store.getAll());
+
+        // Helpers
+        const getAudioId = (text) => {
+            const clean = text.replace(/[^a-zA-Z0-9]/g, '_').substring(0, 30);
+            let hash = 0;
+            for (let i = 0; i < text.length; i++) hash = Math.imul(31, hash) + text.charCodeAt(i) | 0;
+            return `${clean}_${Math.abs(hash)}`;
+        };
+
+        const pcmToWav = (base64Pcm, rate) => {
+            const pcm = Uint8Array.from(atob(base64Pcm), c => c.charCodeAt(0)).buffer;
+            const header = new ArrayBuffer(44);
+            const v = new DataView(header);
+            const s = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+            s(0, 'RIFF'); v.setUint32(4, 36 + pcm.byteLength, true); s(8, 'WAVE'); s(12, 'fmt ');
+            v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+            v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true);
+            v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, pcm.byteLength, true);
+            return new Blob([header, pcm], { type: 'audio/wav' });
+        };
+
+        const delay = ms => new Promise(res => setTimeout(res, ms));
+
+        async function fetchWithRetry(url, options, retries = 5) {
+            let currentDelay = 1000;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (!response.ok) throw new Error(`HTTP Error ${response.status}`);
+                    const data = await response.json();
+                    
+                    // TTS 응답의 유효성 검사 (데이터가 비어있거나 차단된 경우 에러를 발생시켜 재시도 유도)
+                    if (!data?.candidates?.[0]?.content?.parts?.[0]?.inlineData) {
+                        throw new Error("API Response missing audio data (Possible rate limit or safety block)");
+                    }
+                    
+                    return data;
+                } catch (e) {
+                    if (i === retries - 1) throw e;
+                    await delay(currentDelay);
+                    currentDelay *= 2;
+                }
+            }
+        }
+
+        const styleMap = {
+            s: { color: "text-[#be123c]", border: "border-[#be123c]", bg: "bg-[#be123c]/10" },
+            v: { color: "text-[#1d4ed8]", border: "border-[#1d4ed8]", bg: "bg-[#1d4ed8]/10" },
+            o: { color: "text-[#047857]", border: "border-[#047857]", bg: "bg-[#047857]/10" },
+            c: { color: "text-[#b45309]", border: "border-[#b45309]", bg: "bg-[#b45309]/10" },
+            m: { color: "text-[#64748b]", border: "border-[#cbd5e1]", bg: "bg-[#f8fafc]" },
+            conj: { color: "text-[#7e22ce]", border: "border-[#7e22ce]", bg: "bg-[#7e22ce]/10" }
+        };
+
+        const getBoundingRect = (node1, node2, container, scale) => {
+            if (!container || !node1 || !node2) return { x: 0, y: 0, w: 0, h: 0 };
+            const cRect = container.getBoundingClientRect();
+            const r1 = node1.getBoundingClientRect();
+            const r2 = node2.getBoundingClientRect();
+            const minX = Math.min(r1.left, r2.left);
+            const minY = Math.min(r1.top, r2.top);
+            const maxX = Math.max(r1.right, r2.right);
+            const maxY = Math.max(r1.bottom, r2.bottom);
+            return {
+                x: (minX - cRect.left) / scale,
+                y: (minY - cRect.top) / scale,
+                w: (maxX - minX) / scale,
+                h: (maxY - minY) / scale
+            };
+        };
+
+        const createCleanCirclePath = (x, y, w, h) => {
+            const padX = 8, padY = 2, x1 = x - padX, y1 = y - padY, width = w + padX * 2, height = h + padY * 2;
+            if (width <= height * 1.5) {
+                const cx = x + w / 2, cy = y + h / 2, r = Math.max(width, height) / 2;
+                return `M ${cx} ${cy - r} a ${r} ${r} 0 1 0 0 ${r * 2} a ${r} ${r} 0 1 0 0 ${-r * 2}`;
+            }
+            const r = height / 2; 
+            return `M ${x1 + r} ${y1} h ${width - 2*r} a ${r} ${r} 0 0 1 0 ${height} h ${-(width - 2*r)} a ${r} ${r} 0 0 1 0 ${-height} z`;
+        };
+
+        const createCleanRectPath = (x, y, w, h) => {
+            const padX = 6, padY = 3, r = 6, x1 = x - padX, y1 = y - padY, width = w + padX * 2, height = h + padY * 2;
+            return `M ${x1 + r} ${y1} h ${width - 2*r} a ${r} ${r} 0 0 1 ${r} ${r} v ${height - 2*r} a ${r} ${r} 0 0 1 ${-r} ${r} h ${-(width - 2*r)} a ${r} ${r} 0 0 1 ${-r} ${-r} v ${-(height - 2*r)} a ${r} ${r} 0 0 1 ${r} ${-r} z`;
+        };
+
+        const createGroupRectPath = (x, y, w, h) => {
+            const padX = 12, padYTop = 8, padYBottom = 10, r = 10, x1 = x - padX, y1 = y - padYTop, width = w + padX * 2, height = h + padYTop + padYBottom;
+            return `M ${x1 + r} ${y1} h ${width - 2*r} a ${r} ${r} 0 0 1 ${r} ${r} v ${height - 2*r} a ${r} ${r} 0 0 1 ${-r} ${r} h ${-(width - 2*r)} a ${r} ${r} 0 0 1 ${-r} ${-r} v ${-(height - 2*r)} a ${r} ${r} 0 0 1 ${r} ${-r} z`;
+        };
+
+        const createLinePath = (startRect, endRect) => {
+            const startX = startRect.x + startRect.w / 2, startY = startRect.y - 2;
+            const endX = endRect.x + endRect.w / 2, endY = endRect.y + endRect.h + 8;
+            const cp1X = startX, cp1Y = startY - Math.max(50, Math.abs(startY - endY) * 0.45); 
+            const cp2X = endX, cp2Y = endY + Math.max(50, Math.abs(startY - endY) * 0.45); 
+            return `M ${startX} ${startY} C ${cp1X} ${cp1Y}, ${cp2X} ${cp2Y}, ${endX} ${endY}`;
+        };
+
+        // Global State
+        let currentView = 'lobby';
+        let lecturesList = [];
+        let activeLecture = null;
+        let lectureData = null;
+        
+        let currentSentenceIdx = 0;
+        let currentChunkLimit = 0;
+        let loadedAudioCache = {};
+        let uiScale = 1;
+
+        function switchView(viewName) {
+            document.getElementById('lobby-view').classList.add('view-hidden');
+            document.getElementById('editor-view').classList.add('view-hidden');
+            document.getElementById('player-view').classList.add('view-hidden');
+            
+            currentView = viewName;
+            document.getElementById(`${viewName}-view`).classList.remove('view-hidden');
+
+            if (viewName === 'lobby') fetchLectures();
+            if (viewName === 'editor') {
+                document.getElementById('editor-title').value = '';
+                document.getElementById('editor-json').value = '';
+                document.getElementById('editor-progress-container').classList.add('view-hidden');
+                document.getElementById('editor-progress-bar').style.width = '0%';
+                document.getElementById('btn-save-course').disabled = false;
+                document.getElementById('btn-save-course').innerText = '저장 및 TTS 추출';
+            }
+            if (viewName !== 'player' && spotlightAnimId) {
+                cancelAnimationFrame(spotlightAnimId);
+                spotlightAnimId = null;
+            }
+        }
+
+        // Lobby Logic
+        async function fetchLectures() {
+            try {
+                const data = await dbGetAll(STORE_LECTURES);
+                lecturesList = data.sort((a,b) => b.createdAt - a.createdAt);
+                renderLobby();
+            } catch(e) { showModal("강의 목록을 불러오지 못했습니다."); }
+        }
+
+        function renderLobby() {
+            const container = document.getElementById('lobby-lectures');
+            if (lecturesList.length === 0) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-slate-400">
+                        <span class="text-4xl mb-4">📂</span>
+                        <p class="tracking-wide">저장된 강의가 없습니다.</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = lecturesList.map(lec => `
+                <div class="flex justify-between items-center p-5 bg-slate-50 rounded-lg border border-slate-200 hover:border-[#c29d5f] transition-all group">
+                    <div class="flex flex-col overflow-hidden max-w-[70%]">
+                        <span class="font-serif text-2xl text-slate-800 mb-1 truncate">${lec.title}</span>
+                        <span class="text-xs text-slate-400 tracking-wider uppercase">${new Date(lec.createdAt).toLocaleDateString()} · ${lec.audioIds.length} Audio Files</span>
+                    </div>
+                    <div class="flex gap-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick="handleDelete('${lec.id}', '${lec.title.replace(/'/g, "\\'")}')" class="px-4 py-2 bg-rose-50 text-rose-600 rounded text-xs font-bold tracking-wider hover:bg-rose-100 cursor-pointer shadow-sm shrink-0">삭제</button>
+                        <button onclick="playLecture('${lec.id}')" class="px-6 py-2 bg-[#c29d5f] text-white rounded text-xs font-bold tracking-widest hover:bg-[#b08b4d] cursor-pointer shadow-sm shrink-0">실행 (PLAY)</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function handleExport() {
+            try {
+                const allLectures = await dbGetAll(STORE_LECTURES);
+                const allAudio = await dbGetAll(STORE_AUDIO);
+                const dataToExport = { app: "SyntaxMasterclassPro", version: 1, lectures: allLectures, audio: allAudio };
+                const blob = new Blob([JSON.stringify(dataToExport)], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Masterclass_Backup_${new Date().getTime()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            } catch (e) { showModal("데이터를 내보내는 중 오류가 발생했습니다."); }
+        }
+
+        function handleImport(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (event) => {
+                try {
+                    const data = JSON.parse(event.target.result);
+                    if (data.app !== "SyntaxMasterclassPro") throw new Error("Invalid");
+                    for (const lec of data.lectures) await dbSet(STORE_LECTURES, lec);
+                    for (const aud of data.audio) await dbSet(STORE_AUDIO, aud);
+                    showModal("데이터 불러오기가 완료되었습니다!");
+                    fetchLectures();
+                } catch (err) { showModal("올바른 백업 파일이 아닙니다."); }
+                e.target.value = ''; 
+            };
+            reader.readAsText(file);
+        }
+
+        async function handleDelete(lecId, title) {
+            showModal(`'${title}' 강의를 삭제하시겠습니까?`, true, async () => {
+                const lec = lecturesList.find(l => l.id === lecId);
+                if(lec) {
+                    for (const audioId of lec.audioIds) { try { await dbDel(STORE_AUDIO, audioId); } catch(e) {} }
+                    await dbDel(STORE_LECTURES, lec.id); 
+                    fetchLectures();
+                }
+            });
+        }
+
+        // Editor Logic
+        function loadExample() {
+            document.getElementById('editor-title').value = "Chapter 1: The Boa Constrictor";
+            const exampleData = [
+                {
+                    "sentenceId": 0,
+                    "chunks": [
+                        {
+                            "kor": "내가 여섯 살이었을 때 한 번은,",
+                            "tip": "시간을 나타내는 부사절입니다. 이야기의 배경을 설정합니다.",
+                            "tokens": [
+                                { "text": "Once when", "label": "시간 부사절", "type": "conj", "howTo": "해석: ~했을 때 한 번은" },
+                                { "text": "I", "label": "S", "type": "s" },
+                                { "text": "was", "label": "V", "type": "v" },
+                                { "text": "six years old,", "label": "C", "type": "c" }
+                            ]
+                        },
+                        {
+                            "kor": "나는 아주 멋진 그림을 보았다",
+                            "tip": "주절입니다. 주어, 동사, 목적어의 3형식 구조를 이룹니다.",
+                            "voca": [{ "word": "magnificent", "meaning": "참으로 아름다운, 장엄한" }],
+                            "tokens": [
+                                { "text": "I", "label": "S", "type": "s" },
+                                { "text": "saw", "label": "V", "type": "v" },
+                                { "text": "a magnificent picture", "label": "O", "type": "o" }
+                            ]
+                        },
+                        {
+                            "kor": "원시림에 관한.",
+                            "tip": "전치사 about을 사용하여 그림의 주제를 구체화합니다.",
+                            "tokens": [
+                                { "text": "about the primeval forest.", "label": "전치사구", "type": "m", "target": "picture", "howTo": "해석: ~에 관한" }
+                            ]
+                        }
+                    ]
+                }
+            ];
+            document.getElementById('editor-json').value = JSON.stringify(exampleData, null, 2);
+        }
+
+        async function handleSave() {
+            const title = document.getElementById('editor-title').value;
+            const jsonInput = document.getElementById('editor-json').value;
+            if (!title.trim()) return showModal("제목을 입력해주세요.");
+            
+            let parsedData = [];
+            try { parsedData = JSON.parse(jsonInput); } catch (e) { return showModal("유효하지 않은 JSON 형식입니다."); }
+
+            const btnSave = document.getElementById('btn-save-course');
+            btnSave.disabled = true;
+            btnSave.innerText = "진행중...";
+            
+            const progressContainer = document.getElementById('editor-progress-container');
+            const progressBar = document.getElementById('editor-progress-bar');
+            progressContainer.classList.remove('view-hidden');
+
+            const audioTasks = [];
+            parsedData.forEach(sentence => sentence.chunks.forEach(chunk => {
+                const engText = chunk.tokens.map(t => t.text).join(' ');
+                audioTasks.push({ text: engText, id: getAudioId(engText) });
+            }));
+
+            const uniqueTasks = Array.from(new Map(audioTasks.map(t => [t.id, t])).values());
+            const finalAudioIds = [];
+            let failedCount = 0;
+
+            for (let i = 0; i < uniqueTasks.length; i++) {
+                const task = uniqueTasks[i];
+                try {
+                    const existing = await dbGet(STORE_AUDIO, task.id);
+                    if (existing) { 
+                        finalAudioIds.push(task.id); 
+                    } else {
+                        const data = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                // "Read naturally:" 지시어 때문에 감정선이 바뀌어 화자가 달라보이는 현상을 방지
+                                // 일관된 하나의 톤으로만 읽도록 프롬프트를 엄격히 고정
+                                contents: [{ parts: [{ text: `Read naturally in a single, consistent, neutral voice without changing tone: ${task.text}` }] }],
+                                generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } } } },
+                                model: "models/gemini-2.5-flash-preview-tts"
+                            })
+                        });
+
+                        // fetchWithRetry 로직 내에서 사전 검증을 거쳤으므로 더 안전하게 속성에 접근 가능
+                        if (data && data.candidates && data.candidates[0] && data.candidates[0].content) {
+                            const pcmData = data.candidates[0].content.parts[0].inlineData.data;
+                            const mimeType = data.candidates[0].content.parts[0].inlineData.mimeType;
+                            const sampleRate = parseInt(mimeType.split('rate=')[1]) || 24000;
+                            await dbSet(STORE_AUDIO, { id: task.id, base64: pcmData, rate: sampleRate });
+                            finalAudioIds.push(task.id);
+                            
+                            await delay(400); // API Rate Limit 방지를 위해 딜레이 시간 약간 상향
+                        } else {
+                            throw new Error("Invalid response format: Missing content parts");
+                        }
+                    }
+                } catch (e) { 
+                    console.error("Audio generation failed for chunk:", task.text, e.message);
+                    failedCount++;
+                }
+                progressBar.style.width = `${((i + 1) / uniqueTasks.length) * 100}%`;
+            }
+
+            const lectureId = `lec_${Date.now()}`;
+            await dbSet(STORE_LECTURES, { id: lectureId, title, data: JSON.stringify(parsedData), audioIds: finalAudioIds, createdAt: Date.now() });
+            
+            if (failedCount > 0) {
+                showModal(`강의 저장이 완료되었지만, API 오류로 ${failedCount}개의 음성 생성에 실패했습니다. 긴 강의일 경우 잠시 후 다시 저장해 보세요.`, false, () => switchView('lobby'));
+            } else {
+                showModal("강의 저장이 완료되었습니다!", false, () => switchView('lobby'));
+            }
+        }
+
+        // Player Logic
+        let historyArr = [];
+        let historyIndex = -1;
+        let highlightsData = [];
+        let strokePaths = [];
+        let isDrawingState = false;
+        let drawingPath = [];
+        let lastBrushWidth = 2.25;
+        let isHighlightMode = null;
+        let pendingDragMode = null;
+        let dragStartNode = null;
+        let dragCurrentNode = null;
+        let deleteHighlightId = null; 
+
+        const mainCanvas = document.getElementById('main-canvas');
+        const tempCanvas = document.getElementById('temp-canvas');
+        const laserCanvas = document.getElementById('laser-canvas');
+        const spotlightCanvas = document.getElementById('spotlight-canvas');
+        const playerContainer = document.getElementById('player-container');
+        const svgLayer = document.getElementById('svg-layer');
+        const playerContent = document.getElementById('player-content');
+        
+        let ctx = mainCanvas.getContext('2d');
+        let tempCtx = tempCanvas.getContext('2d');
+        let lctx = laserCanvas.getContext('2d');
+        let spotlightCtx = spotlightCanvas.getContext('2d');
+        let spotlightAnimId = null;
+
+        function setupPlayerCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            const w = 1920, h = 1080; 
+            
+            [mainCanvas, tempCanvas, laserCanvas, spotlightCanvas].forEach(c => {
+                c.width = w * dpr;
+                c.height = h * dpr;
+                c.style.width = `${w}px`;
+                c.style.height = `${h}px`;
+            });
+
+            ctx = mainCanvas.getContext('2d'); 
+            tempCtx = tempCanvas.getContext('2d'); 
+            lctx = laserCanvas.getContext('2d');
+            spotlightCtx = spotlightCanvas.getContext('2d');
+            
+            ctx.scale(dpr, dpr); 
+            tempCtx.scale(dpr, dpr); 
+            lctx.scale(dpr, dpr);
+            spotlightCtx.scale(dpr, dpr);
+            
+            const setupPen = (context, color) => {
+                context.strokeStyle = color; context.lineCap = 'round'; context.lineJoin = 'round';
+            };
+            setupPen(ctx, '#dc2626'); setupPen(tempCtx, '#dc2626'); 
+        }
+
+        function initHistory() {
+            if (!ctx) return;
+            const dpr = window.devicePixelRatio || 1;
+            ctx.clearRect(0, 0, 1920 * dpr, 1080 * dpr);
+            const canvasState = ctx.getImageData(0, 0, 1920 * dpr, 1080 * dpr);
+            highlightsData = [];
+            strokePaths = [];
+            historyArr = [{ canvasState, highlights: [], strokePaths: [] }];
+            historyIndex = 0;
+            renderHighlightsSVG();
+        }
+
+        function saveHistory() {
+            if (!ctx) return;
+            const dpr = window.devicePixelRatio || 1;
+            const canvasState = ctx.getImageData(0, 0, 1920 * dpr, 1080 * dpr);
+            historyArr = historyArr.slice(0, historyIndex + 1);
+            historyArr.push({ canvasState, highlights: [...highlightsData], strokePaths: [...strokePaths] });
+            historyIndex = historyArr.length - 1;
+        }
+
+        function undoDraw() {
+            if (historyIndex > 0) {
+                historyIndex -= 1;
+                const state = historyArr[historyIndex];
+                ctx.putImageData(state.canvasState, 0, 0);
+                highlightsData = [...state.highlights];
+                strokePaths = [...state.strokePaths];
+                renderHighlightsSVG();
+            }
+        }
+
+        function redoDraw() {
+            if (historyIndex < historyArr.length - 1) {
+                historyIndex += 1;
+                const state = historyArr[historyIndex];
+                ctx.putImageData(state.canvasState, 0, 0);
+                highlightsData = [...state.highlights];
+                strokePaths = [...state.strokePaths];
+                renderHighlightsSVG();
+            }
+        }
+
+        function drawSpotlight() {
+            if (!spotlightCtx || currentView !== 'player') return;
+            const w = 1920, h = 1080;
+            spotlightCtx.clearRect(0, 0, w, h);
+            
+            spotlightCtx.globalCompositeOperation = 'source-over';
+            spotlightCtx.fillStyle = 'rgba(15, 23, 42, 0.55)'; 
+            spotlightCtx.fillRect(0, 0, w, h);
+            
+            spotlightCtx.globalCompositeOperation = 'destination-out';
+            spotlightCtx.fillStyle = 'white';
+            spotlightCtx.filter = 'blur(28px)'; 
+            
+            const punchHole = (r, pad) => {
+                if (!r || r.w === 0 || r.h === 0) return;
+                spotlightCtx.beginPath();
+                spotlightCtx.roundRect(r.x - pad, r.y - pad, r.w + pad*2, r.h + pad*2, 24);
+                spotlightCtx.fill();
+            };
+
+            if (lectureData && lectureData[currentSentenceIdx]) {
+                const currentSentence = lectureData[currentSentenceIdx];
+                const isSentenceComplete = currentChunkLimit >= currentSentence.chunks.length;
+                const visibleEls = Array.from(document.querySelectorAll('.chunk-container.is-visible'));
+                
+                if (visibleEls.length > 0) {
+                    if (isSentenceComplete) {
+                        // 문장이 완성되었을 때: 전체를 아우르는 하나의 큰 하이라이트 박스
+                        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                        visibleEls.forEach(el => {
+                            const r = getBoundingRect(el, el, playerContainer, uiScale);
+                            if (r.w > 0 && r.h > 0) {
+                                if (r.x < minX) minX = r.x;
+                                if (r.y < minY) minY = r.y;
+                                if (r.x + r.w > maxX) maxX = r.x + r.w;
+                                if (r.y + r.h > maxY) maxY = r.y + r.h;
+                            }
+                        });
+                        if (minX !== Infinity) {
+                            punchHole({x: minX, y: minY, w: maxX - minX, h: maxY - minY}, 45); // 전체 문장 박스는 여백을 조금 더 줌
+                        }
+                    } else {
+                        // 진행 중일 때: 줄(Row) 단위로 요소 묶어서 하이라이트
+                        const rowMap = new Map();
+                        visibleEls.forEach(el => {
+                            const r = getBoundingRect(el, el, playerContainer, uiScale);
+                            if (r.w > 0 && r.h > 0) {
+                                // 기존의 강제 50px 단위 계산을 제거하고, 30px 이내의 유연한 오차 범위 내에서 같은 줄(Row)로 병합
+                                let assignedKey = null;
+                                for (let key of rowMap.keys()) {
+                                    if (Math.abs(key - r.y) < 30) { 
+                                        assignedKey = key; 
+                                        break;
+                                    }
+                                }
+                                if (assignedKey === null) {
+                                    assignedKey = r.y;
+                                    rowMap.set(assignedKey, []);
+                                }
+                                rowMap.get(assignedKey).push(r);
+                            }
+                        });
+
+                        // 같은 줄에 있는 요소들은 좌표를 최소/최대값으로 융합하여 묶음
+                        rowMap.forEach(rects => {
+                            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                            rects.forEach(r => {
+                                if (r.x < minX) minX = r.x;
+                                if (r.y < minY) minY = r.y;
+                                if (r.x + r.w > maxX) maxX = r.x + r.w;
+                                if (r.y + r.h > maxY) maxY = r.y + r.h;
+                            });
+                            punchHole({x: minX, y: minY, w: maxX - minX, h: maxY - minY}, 35);
+                        });
+                    }
+                }
+            }
+
+            const tipContainer = document.getElementById('footer-tip-container');
+            const vocaContainer = document.getElementById('footer-voca-container');
+            
+            let fMinX = Infinity, fMinY = Infinity, fMaxX = -Infinity, fMaxY = -Infinity;
+            let isFooterVisible = false;
+
+            const updateFooterBounds = (el) => {
+                if (!el) return;
+                const r = getBoundingRect(el, el, playerContainer, uiScale);
+                if (r.w > 0 && r.h > 0) {
+                    fMinX = Math.min(fMinX, r.x); fMinY = Math.min(fMinY, r.y);
+                    fMaxX = Math.max(fMaxX, r.x + r.w); fMaxY = Math.max(fMaxY, r.y + r.h);
+                    isFooterVisible = true;
+                }
+            };
+
+            // 내부 텍스트 콘텐츠 기준으로 바운딩 박스를 계산하여 불필요한 여백 제외
+            if (!tipContainer.classList.contains('opacity-0')) {
+                updateFooterBounds(tipContainer.querySelector('span'));
+                updateFooterBounds(document.getElementById('footer-tip-text'));
+            }
+
+            if (!vocaContainer.classList.contains('opacity-0')) {
+                updateFooterBounds(vocaContainer.querySelector('span'));
+                updateFooterBounds(vocaContainer.querySelector('.voca-scroll'));
+            }
+            
+            if (isFooterVisible && fMinX !== Infinity) {
+                // Note와 Voca를 하나의 큰 박스로 묶되, 여백(18px)을 타이트하게 주어 상단 침범 최소화
+                punchHole({x: fMinX, y: fMinY, w: fMaxX - fMinX, h: fMaxY - fMinY}, 18);
+            }
+
+            highlightsData.forEach(hl => { if (hl.rect) punchHole(hl.rect, 35); });
+            
+            spotlightCtx.strokeStyle = 'white';
+            spotlightCtx.lineWidth = 90; 
+            spotlightCtx.lineCap = 'round';
+            spotlightCtx.lineJoin = 'round';
+            
+            const drawThickPath = (path) => {
+                if (!path || path.length === 0) return;
+                if (path.length === 1) {
+                    spotlightCtx.beginPath();
+                    spotlightCtx.arc(path[0].x, path[0].y, 45, 0, Math.PI * 2);
+                    spotlightCtx.fill();
+                } else {
+                    spotlightCtx.beginPath();
+                    spotlightCtx.moveTo(path[0].x, path[0].y);
+                    for (let i = 1; i < path.length; i++) spotlightCtx.lineTo(path[i].x, path[i].y);
+                    spotlightCtx.stroke();
+                }
+            };
+
+            strokePaths.forEach(drawThickPath);
+            if (isDrawingState && !isHighlightMode && drawingPath.length > 0) {
+                drawThickPath(drawingPath);
+            }
+
+            spotlightCtx.filter = 'none';
+            spotlightCtx.globalCompositeOperation = 'source-over';
+        }
+
+        function renderSpotlightLoop() {
+            if (currentView === 'player') {
+                drawSpotlight();
+                spotlightAnimId = requestAnimationFrame(renderSpotlightLoop);
+            }
+        }
+
+        function handleResize() {
+            uiScale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+            playerContainer.style.transform = `translate(-50%, -50%) scale(${uiScale})`;
+        }
+        window.addEventListener('resize', handleResize);
+
+        function adjustContentScale() {
+            const content = document.getElementById('player-content');
+            const main = content.parentElement;
+            
+            content.style.transform = 'scale(1)';
+            content.style.transformOrigin = 'center center';
+            
+            setTimeout(() => {
+                // --- 완벽한 하이라이트 박스 동기화 (JS를 통한 행 단위 높이 통일) ---
+                const chunkContainers = Array.from(document.querySelectorAll('.chunk-container'));
+                
+                // 기존 높이를 전부 빈 값으로 초기화하여 순수 컨텐츠 길이를 측정합니다.
+                document.querySelectorAll('.ko-container, .token-group').forEach(el => el.style.height = '');
+                
+                // 줄(Row) 별로 요소를 그룹화합니다. (동일선상에 있는 청크 묶기)
+                const rowMap = new Map();
+                chunkContainers.forEach(chunk => {
+                    if (!chunk.classList.contains('is-visible')) return;
+                    const top = chunk.offsetTop; // 실제 렌더링된 요소의 상대 위치 사용
+                    let assignedRow = null;
+                    for (let key of rowMap.keys()) {
+                        if (Math.abs(key - top) < 30) { // 30px 이내의 오차는 같은 줄로 간주
+                            assignedRow = key;
+                            break;
+                        }
+                    }
+                    if (assignedRow === null) {
+                        assignedRow = top;
+                        rowMap.set(assignedRow, []);
+                    }
+                    rowMap.get(assignedRow).push(chunk);
+                });
+                
+                // 같은 줄에 있는 모든 청크의 높이를 가장 긴 높이에 맞춥니다.
+                rowMap.forEach(chunks => {
+                    // 한글 해석 높이 맞추기 (위쪽 정렬 보장)
+                    let maxKoH = 0;
+                    const koContainers = chunks.map(c => c.querySelector('.ko-container')).filter(Boolean);
+                    koContainers.forEach(ko => { if (ko.offsetHeight > maxKoH) maxKoH = ko.offsetHeight; });
+                    koContainers.forEach(ko => { ko.style.height = maxKoH + 'px'; });
+                    
+                    // 영어 토큰(하이라이트 박스) 높이 맞추기 (아래쪽 정렬 보장)
+                    let maxTokenH = 0;
+                    const tokenGroups = [];
+                    chunks.forEach(c => {
+                        c.querySelectorAll('.token-group').forEach(t => {
+                            tokenGroups.push(t);
+                            if (t.offsetHeight > maxTokenH) maxTokenH = t.offsetHeight;
+                        });
+                    });
+                    // 찾아낸 최대 높이를 모든 하이라이트 대상 박스에 적용합니다.
+                    tokenGroups.forEach(t => { t.style.height = maxTokenH + 'px'; });
+                });
+                // -----------------------------------------------------------
+
+                const availableHeight = main.clientHeight - 40; 
+                const availableWidth = main.clientWidth - 40;
+                
+                const contentHeight = content.scrollHeight;
+                const contentWidth = content.scrollWidth;
+                
+                let scaleX = 1;
+                let scaleY = 1;
+                
+                if (contentWidth > availableWidth) {
+                    scaleX = availableWidth / contentWidth;
+                }
+                if (contentHeight > availableHeight) {
+                    scaleY = availableHeight / contentHeight;
+                }
+                
+                const finalScale = Math.min(scaleX, scaleY);
+                if (finalScale < 1) {
+                    // 아무리 긴 문장도 화면에 모두 들어올 수 있도록 최소 축소 하한선을 0.4(40%)로 대폭 낮춥니다.
+                    const appliedScale = Math.max(0.4, finalScale);
+                    content.style.transform = `scale(${appliedScale})`;
+                }
+            }, 50);
+        }
+
+        async function playLecture(lecId) {
+            activeLecture = lecturesList.find(l => l.id === lecId);
+            if (!activeLecture) return;
+            
+            document.getElementById('player-loading').classList.remove('view-hidden');
+            switchView('player');
+            handleResize();
+
+            Object.values(loadedAudioCache).forEach(url => URL.revokeObjectURL(url));
+            loadedAudioCache = {};
+            lectureData = JSON.parse(activeLecture.data);
+            
+            for (let sIdx = 0; sIdx < lectureData.length; sIdx++) {
+                for (let cIdx = 0; cIdx < lectureData[sIdx].chunks.length; cIdx++) {
+                    const chunk = lectureData[sIdx].chunks[cIdx];
+                    const engText = chunk.tokens.map(t => t.text).join(' ');
+                    const audioId = getAudioId(engText);
+                    try {
+                        const audioData = await dbGet(STORE_AUDIO, audioId);
+                        if (audioData) loadedAudioCache[`${sIdx}-${cIdx}`] = URL.createObjectURL(pcmToWav(audioData.base64, audioData.rate));
+                    } catch(e) {}
+                }
+            }
+
+            document.getElementById('player-loading').classList.add('view-hidden');
+
+            currentSentenceIdx = 0;
+            currentChunkLimit = 0;
+            
+            setupPlayerCanvas();
+            initHistory();
+            renderPlayerDOM();
+
+            if (spotlightAnimId) cancelAnimationFrame(spotlightAnimId);
+            renderSpotlightLoop();
+        }
+
+        function playAudio(sIdx, cIdx) {
+            const key = `${sIdx}-${cIdx}`;
+            if (loadedAudioCache[key]) {
+                const audio = new Audio(loadedAudioCache[key]);
+                audio.play().catch(e => console.log("Audio playback error:", e));
+            }
+        }
+
+        function renderPlayerDOM() {
+            const currentSentence = lectureData[currentSentenceIdx];
+            
+            let htmlStr = '';
+            currentSentence.chunks.forEach((chunk, idx) => {
+                const isVisible = idx < currentChunkLimit;
+                const pointerClass = isVisible ? 'pointer-events-auto cursor-pointer' : 'pointer-events-none';
+                
+                htmlStr += `<div class="chunk-container flex flex-col items-center justify-start shrink-0 max-w-full h-full ${isVisible ? 'is-visible' : 'opacity-0 pointer-events-none'}">`;
+                
+                // 한글 해석 컨테이너 (위치 정렬을 위해 클래스 분리 및 높이 동기화 클래스 적용)
+                htmlStr += `
+                    <div class="ko-container mb-5 flex flex-col items-center justify-center shrink-0 chunk-transition ${isVisible ? 'chunk-visible' : 'chunk-hidden-title'}">
+                        <span class="text-[28px] text-[#8b7355] font-sans font-medium tracking-wide bg-[#f6f4f0] px-6 py-2 rounded-full shadow-sm border border-[#e5e0d8] text-center">${chunk.kor}</span>
+                    </div>`;
+                
+                // 영어 토큰 컨테이너
+                htmlStr += `<div class="flex flex-1 flex-wrap justify-center items-stretch gap-x-6 gap-y-8 max-w-full w-full chunk-transition ${isVisible ? 'chunk-visible' : 'chunk-hidden'}">`;
+                
+                chunk.tokens.forEach((token, tIdx) => {
+                    const style = styleMap[token.type] || styleMap['m'];
+                    
+                    let tokenWords = token.text.split(' ').map((word, wIdx, arr) => 
+                        `<span><span class="word-span relative inline-block select-none ${pointerClass}">${word}</span>${wIdx < arr.length - 1 ? '&nbsp;' : ''}</span>`
+                    ).join('');
+
+                    // 개별 영어 단어/문법 토큰 그룹 (h-full 제거, 컨텐츠 크기에 맞춘 후 JS가 강제로 같은 높이로 정렬시킴)
+                    htmlStr += `
+                        <div class="token-group flex flex-col items-center justify-start min-h-[160px] shrink-0">
+                            <div class="text-[48px] text-slate-800 leading-none pb-3 border-b-[4px] ${style.border} mt-2 font-serif whitespace-nowrap">
+                                ${tokenWords}
+                            </div>
+                            <div class="flex flex-col justify-start items-center mt-4 gap-2 w-max max-w-full select-none ${isVisible ? 'pointer-events-auto' : 'pointer-events-none'}">
+                                <span class="grammar-label text-[16px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm ${style.color} ${style.bg} border ${style.border} ${pointerClass}">${token.label}</span>
+                                ${token.howTo ? `<span class="text-[15px] text-slate-500 font-medium bg-white px-3.5 py-1.5 rounded-sm shadow-sm border border-slate-100 text-center">${token.howTo}</span>` : ''}
+                                ${token.target ? `
+                                    <div class="modifier-target-btn flex items-center gap-2 bg-indigo-50/90 px-3 py-1.5 rounded-full shadow-sm border border-indigo-200 transition-colors ${pointerClass} ${isVisible ? 'hover:bg-indigo-100' : ''}" data-target="${token.target}">
+                                        <span class="bg-indigo-500 text-white text-[12px] font-bold px-2 py-0.5 rounded-sm leading-none tracking-widest pointer-events-none">수식</span>
+                                        <span class="text-[15px] text-indigo-700 font-bold tracking-wider pointer-events-none text-center">➔ ${token.target}</span>
+                                    </div>` : ''}
+                            </div>
+                        </div>`;
+                });
+                
+                htmlStr += `</div></div>`;
+            });
+            
+            playerContent.innerHTML = htmlStr;
+
+            const currentChunkData = currentChunkLimit > 0 ? currentSentence.chunks[currentChunkLimit - 1] : null;
+            
+            const footerTipContainer = document.getElementById('footer-tip-container');
+            const footerTipText = document.getElementById('footer-tip-text');
+            if (currentChunkData && currentChunkData.tip) {
+                footerTipText.innerText = currentChunkData.tip;
+                footerTipContainer.classList.replace('opacity-0', 'opacity-100');
+                footerTipContainer.classList.replace('-translate-x-4', 'translate-x-0');
+            } else {
+                footerTipContainer.classList.replace('opacity-100', 'opacity-0');
+                footerTipContainer.classList.replace('translate-x-0', '-translate-x-4');
+            }
+
+            const footerVocaContainer = document.getElementById('footer-voca-container');
+            if (currentChunkData && currentChunkData.voca) {
+                let vocaHtml = `<span class="block font-sans text-[18px] font-bold text-slate-400 tracking-[0.2em] uppercase mb-4">Vocabulary</span><div class="flex flex-col items-start gap-2.5 max-h-[180px] overflow-y-auto voca-scroll w-full">`;
+                currentChunkData.voca.forEach(v => {
+                    vocaHtml += `<div class="voca-item flex flex-col leading-tight pointer-events-auto cursor-pointer px-4 py-2 -ml-4 rounded hover:bg-slate-200/50 transition-colors w-max max-w-[1700px]"><span class="font-serif text-[28px] font-bold text-slate-800 pointer-events-none">${v.word}</span><span class="font-sans text-[22px] text-[#8b7355] mt-1.5 pointer-events-none">${v.meaning}</span></div>`;
+                });
+                vocaHtml += `</div>`;
+                footerVocaContainer.innerHTML = vocaHtml;
+                footerVocaContainer.classList.replace('opacity-0', 'opacity-100');
+                footerVocaContainer.classList.replace('-translate-x-4', 'translate-x-0');
+            } else {
+                footerVocaContainer.innerHTML = '';
+                footerVocaContainer.classList.replace('opacity-100', 'opacity-0');
+                footerVocaContainer.classList.replace('translate-x-0', '-translate-x-4');
+            }
+
+            adjustContentScale();
+        }
+
+        function clearVocaHighlights() {
+            const initialLen = highlightsData.length;
+            highlightsData = highlightsData.filter(hl => !hl.isVoca);
+            if (highlightsData.length !== initialLen) {
+                renderHighlightsSVG();
+                saveHistory();
+            }
+        }
+
+        function playerNext() {
+            if (!activeLecture || currentView !== 'player') return;
+            clearVocaHighlights();
+            if (currentChunkLimit < lectureData[currentSentenceIdx].chunks.length) { 
+                currentChunkLimit++; 
+                renderPlayerDOM();
+                playAudio(currentSentenceIdx, currentChunkLimit - 1); 
+            } 
+            else if (currentSentenceIdx < lectureData.length - 1) { 
+                ctx.clearRect(0, 0, 1920 * (window.devicePixelRatio||1), 1080 * (window.devicePixelRatio||1));
+                currentSentenceIdx++; 
+                currentChunkLimit = 1; 
+                initHistory(); 
+                renderPlayerDOM();
+                playAudio(currentSentenceIdx, 0); 
+            }
+        }
+
+        function playerPrev() {
+            if (!activeLecture || currentView !== 'player') return;
+            clearVocaHighlights();
+            if (currentChunkLimit > 0) {
+                currentChunkLimit--;
+                renderPlayerDOM();
+            }
+            else if (currentSentenceIdx > 0) { 
+                ctx.clearRect(0, 0, 1920 * (window.devicePixelRatio||1), 1080 * (window.devicePixelRatio||1));
+                currentSentenceIdx--; 
+                currentChunkLimit = lectureData[currentSentenceIdx].chunks.length; 
+                initHistory(); 
+                renderPlayerDOM();
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (currentView !== 'player' || modalContainer.classList.contains('view-hidden') === false) return;
+            if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); playerNext(); }
+            else if (e.code === 'Backspace' || e.code === 'ArrowUp') { e.preventDefault(); playerPrev(); }
+            else if (e.code === 'ArrowLeft') { e.preventDefault(); undoDraw(); }
+            else if (e.code === 'ArrowRight') { e.preventDefault(); redoDraw(); }
+            else if (e.code === 'KeyR' && currentChunkLimit > 0) {
+                playAudio(currentSentenceIdx, currentChunkLimit - 1);
+            } else if (e.code === 'Escape') { 
+                e.preventDefault(); 
+                switchView('lobby'); 
+            }
+        });
+
+        // Drawing & Highlights Logic
+        function renderHighlightsSVG() {
+            const now = Date.now();
+            svgLayer.innerHTML = highlightsData.map(hl => {
+                const animClass = hl.createdAt && (now - hl.createdAt < 500) ? 'draw-shape-anim ' : '';
+                return `
+                <path
+                    data-id="${hl.id}" d="${hl.pathD}"
+                    fill="${hl.type === 'line' ? 'none' : 'transparent'}" 
+                    stroke="${hl.color}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"
+                    class="${animClass}highlight-path pointer-events-auto cursor-pointer"
+                    style="opacity: 0.9;"
+                />
+            `}).join('');
+        }
+
+        function addHighlight(node1, node2, type, color, groupId = null, isVoca = false) {
+            const startRect = getBoundingRect(node1, node1, playerContainer, uiScale);
+            const endRect = getBoundingRect(node2, node2, playerContainer, uiScale);
+            const rect = getBoundingRect(node1, node2, playerContainer, uiScale);
+            const id = Date.now() + Math.random();
+            let pathD = '';
+            
+            if (type === 'circle') pathD = createCleanCirclePath(rect.x, rect.y, rect.w, rect.h);
+            else if (type === 'rect') pathD = createCleanRectPath(rect.x, rect.y, rect.w, rect.h);
+            else if (type === 'group-rect') pathD = createGroupRectPath(rect.x, rect.y, rect.w, rect.h); 
+            else if (type === 'line') pathD = createLinePath(startRect, endRect);
+            
+            const groupIdsToDrop = new Set();
+
+            let nextHighlights = highlightsData.filter(hl => {
+                if (type === 'group-rect' && hl.type === 'group-rect') {
+                    const padX = 12, padY = 10;
+                    const r1Left = rect.x - padX, r1Right = rect.x + rect.w + padX, r1Top = rect.y - padY, r1Bottom = rect.y + rect.h + padY;
+                    const r2Left = hl.rect.x - padX, r2Right = hl.rect.x + hl.rect.w + padX, r2Top = hl.rect.y - padY, r2Bottom = hl.rect.y + hl.rect.h + padY;
+                    const isIntersecting = !(r2Left >= r1Right || r2Right <= r1Left || r2Top >= r1Bottom || r2Bottom <= r1Top);
+                    if (isIntersecting) {
+                        if (hl.groupId) groupIdsToDrop.add(hl.groupId);
+                        return false; 
+                    }
+                }
+                if (hl.type !== type || type === 'line' || type === 'group-rect') return true; 
+                const margin = 20; 
+                const isContained = hl.rect && hl.rect.x >= rect.x - margin && hl.rect.x + hl.rect.w <= rect.x + rect.w + margin && hl.rect.y >= rect.y - margin && hl.rect.y + hl.rect.h <= rect.y + rect.h + margin;
+                return !isContained; 
+            });
+            
+            if (groupIdsToDrop.size > 0) {
+                nextHighlights = nextHighlights.filter(hl => !hl.groupId || !groupIdsToDrop.has(hl.groupId));
+            }
+            
+            highlightsData = [...nextHighlights, { id, type, pathD, color, rect, groupId, createdAt: Date.now(), isVoca }];
+            renderHighlightsSVG();
+        }
+
+        function applyBrushStroke(context, path, x, y) {
+            const lastPt = path[path.length - 1];
+            const dist = Math.hypot(x - lastPt.x, y - lastPt.y);
+            if (dist < 2.0) return; 
+            const currentTime = Date.now();
+            const velocity = (currentTime - lastPt.time) > 0 ? dist / (currentTime - lastPt.time) : 0;
+            path.push({x, y, time: currentTime});
+            const len = path.length;
+            let targetWidth = 3.6 - (velocity * 0.7); 
+            targetWidth = Math.max(0.8, Math.min(4.0, targetWidth));
+            lastBrushWidth = lastBrushWidth + (targetWidth - lastBrushWidth) * 0.2;
+            context.lineWidth = lastBrushWidth;
+            if (len >= 3) {
+                const p0 = path[len - 3], p1 = path[len - 2], p2 = path[len - 1];
+                const xc1 = (p0.x + p1.x) / 2, yc1 = (p0.y + p1.y) / 2;
+                const xc2 = (p1.x + p2.x) / 2, yc2 = (p1.y + p2.y) / 2;
+                context.beginPath(); context.moveTo(xc1, yc1); context.quadraticCurveTo(p1.x, p1.y, xc2, yc2); context.stroke();
+            } else if (len === 2) {
+                const p0 = path[0], p1 = path[1];
+                const xc = (p0.x + p1.x) / 2, yc = (p0.y + p1.y) / 2;
+                context.beginPath(); context.moveTo(p0.x, p0.y); context.lineTo(xc, yc); context.stroke();
+            }
+        }
+
+        function getMousePos(e) {
+            const rect = mainCanvas.getBoundingClientRect();
+            return { 
+                x: (e.clientX - rect.left) / uiScale, 
+                y: (e.clientY - rect.top) / uiScale 
+            };
+        }
+
+        const isInsideFooter = (y) => y >= (1080 - 260); 
+
+        function drawLaser(x, y) {
+            if (!lctx) return;
+            lctx.clearRect(0, 0, 1920, 1080);
+            if (isInsideFooter(y)) return;
+            
+            lctx.beginPath(); 
+            lctx.arc(x, y, 16, 0, Math.PI * 2); 
+            lctx.fillStyle = '#ef4444'; 
+            lctx.shadowBlur = 24; 
+            lctx.shadowColor = 'rgba(239, 68, 68, 0.9)'; 
+            lctx.fill();
+        }
+
+        mainCanvas.addEventListener('pointerdown', (e) => {
+            const { x, y } = getMousePos(e);
+            mainCanvas.setPointerCapture(e.pointerId);
+            
+            if (isInsideFooter(y)) {
+                playerNext();
+                isDrawingState = false;
+                if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+                return;
+            }
+
+            mainCanvas.style.pointerEvents = 'none';
+            tempCanvas.style.pointerEvents = 'none';
+            svgLayer.style.pointerEvents = 'none';
+            const elements = document.elementsFromPoint(e.clientX, e.clientY);
+            mainCanvas.style.pointerEvents = ''; 
+            tempCanvas.style.pointerEvents = '';
+            svgLayer.style.pointerEvents = '';
+            
+            const highlightElem = elements.find(el => el.classList.contains('highlight-path'));
+            const modifierTargetBtn = elements.find(el => el.classList.contains('modifier-target-btn'));
+            const wordElem = elements.find(el => el.classList.contains('word-span'));
+            const grammarElem = elements.find(el => el.classList.contains('grammar-label'));
+            const vocaElem = elements.find(el => el.classList.contains('voca-item'));
+
+            deleteHighlightId = null;
+            pendingDragMode = wordElem ? 'word' : (grammarElem ? 'grammar' : (vocaElem ? 'voca' : null));
+
+            if (highlightElem) {
+                deleteHighlightId = Number(highlightElem.getAttribute('data-id'));
+                isDrawingState = true; 
+                drawingPath = [{x, y, time: Date.now()}];
+                isHighlightMode = 'delete_ready';
+                dragStartNode = wordElem || grammarElem || vocaElem;
+                if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+                return;
+            }
+
+            if (modifierTargetBtn) {
+                const tokenGroupNode = modifierTargetBtn.closest('.token-group'); 
+                const targetStr = modifierTargetBtn.getAttribute('data-target');
+                const targetWords = targetStr.split(' ').map(w => w.replace(/[^a-zA-Z0-9]/g, '').toLowerCase()).filter(Boolean);
+                
+                const allWords = Array.from(document.querySelectorAll('.word-span'));
+                let foundTargetNode = null;
+                
+                for (let i = allWords.length - 1; i >= 0; i--) {
+                    const wordText = allWords[i].textContent.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                    if (wordText && targetWords.includes(wordText)) { 
+                        foundTargetNode = allWords[i]; break; 
+                    }
+                }
+                
+                if (!foundTargetNode) {
+                    const cleanTarget = targetStr.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                    for (let i = allWords.length - 1; i >= 0; i--) {
+                        const wordText = allWords[i].textContent.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+                        if (wordText && (cleanTarget.includes(wordText) || wordText.includes(cleanTarget))) {
+                            foundTargetNode = allWords[i]; break;
+                        }
+                    }
+                }
+
+                if (foundTargetNode && tokenGroupNode) { 
+                    const groupId = Date.now() + Math.random();
+                    addHighlight(tokenGroupNode, tokenGroupNode, 'group-rect', '#4f46e5', groupId); 
+                    addHighlight(modifierTargetBtn, foundTargetNode, 'line', '#4f46e5', groupId); 
+                    saveHistory(); 
+                }
+                return; 
+            }
+
+            isDrawingState = true;
+            drawingPath = [{x, y, time: Date.now()}]; 
+            lastBrushWidth = 3.6;
+
+            if (wordElem) {
+                isHighlightMode = 'word'; dragStartNode = wordElem; dragCurrentNode = wordElem;
+                tempCtx.strokeStyle = '#dc2626'; 
+            } else if (grammarElem) {
+                isHighlightMode = 'grammar'; dragStartNode = grammarElem; dragCurrentNode = grammarElem;
+                tempCtx.strokeStyle = '#dc2626'; 
+            } else if (vocaElem) {
+                isHighlightMode = 'voca'; dragStartNode = vocaElem; dragCurrentNode = vocaElem;
+                tempCtx.strokeStyle = '#dc2626';
+            } else {
+                isHighlightMode = null; 
+                ctx.beginPath();
+                ctx.arc(x, y, lastBrushWidth / 2, 0, Math.PI * 2);
+                ctx.fillStyle = ctx.strokeStyle;
+                ctx.fill();
+            }
+
+            if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+        });
+
+        mainCanvas.addEventListener('pointermove', (e) => {
+            const { x, y } = getMousePos(e);
+            
+            if (isInsideFooter(y)) {
+                if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+                return; 
+            }
+
+            if (isDrawingState) {
+                if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+
+                if (isHighlightMode === 'delete_ready') {
+                    const startPt = drawingPath[0];
+                    const dist = Math.hypot(x - startPt.x, y - startPt.y);
+                    if (dist > 10) {
+                        deleteHighlightId = null;
+                        
+                        if (pendingDragMode && dragStartNode) {
+                            isHighlightMode = pendingDragMode;
+                            dragCurrentNode = dragStartNode;
+                            tempCtx.strokeStyle = '#dc2626';
+                            
+                            tempCtx.beginPath();
+                            tempCtx.moveTo(drawingPath[0].x, drawingPath[0].y);
+                            for (let i = 1; i < drawingPath.length; i++) {
+                                tempCtx.lineTo(drawingPath[i].x, drawingPath[i].y);
+                            }
+                            tempCtx.stroke();
+                        } else {
+                            isHighlightMode = null;
+                            ctx.beginPath();
+                            ctx.arc(startPt.x, startPt.y, lastBrushWidth / 2, 0, Math.PI * 2);
+                            ctx.fillStyle = ctx.strokeStyle;
+                            ctx.fill();
+                            
+                            applyBrushStroke(ctx, drawingPath, x, y);
+                        }
+                    } else {
+                        drawingPath.push({x, y, time: Date.now()});
+                    }
+                } else if (isHighlightMode) {
+                    applyBrushStroke(tempCtx, drawingPath, x, y);
+                    const ys = drawingPath.map(p => p.y);
+                    const minY = Math.min(...ys), maxY = Math.max(...ys);
+                    if (maxY - minY > 30) {
+                        isHighlightMode = null; dragStartNode = null; dragCurrentNode = null;
+                        ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(tempCanvas, 0, 0); ctx.restore();
+                        tempCtx.clearRect(0, 0, 1920, 1080);
+                    } else if (isHighlightMode === 'word' || isHighlightMode === 'voca') {
+                        mainCanvas.style.pointerEvents = 'none';
+                        tempCanvas.style.pointerEvents = 'none';
+                        svgLayer.style.pointerEvents = 'none';
+                        const elements = document.elementsFromPoint(e.clientX, e.clientY);
+                        mainCanvas.style.pointerEvents = '';
+                        tempCanvas.style.pointerEvents = '';
+                        svgLayer.style.pointerEvents = '';
+                        
+                        if (isHighlightMode === 'word') {
+                            const wordElem = elements.find(el => el.classList.contains('word-span'));
+                            if (wordElem && dragStartNode) {
+                                if (Math.abs(dragStartNode.getBoundingClientRect().top - wordElem.getBoundingClientRect().top) < 45) dragCurrentNode = wordElem;
+                            }
+                        } else if (isHighlightMode === 'voca') {
+                            const vElem = elements.find(el => el.classList.contains('voca-item'));
+                            if (vElem && dragStartNode) {
+                                dragCurrentNode = vElem;
+                            }
+                        }
+                    }
+                } else { 
+                    applyBrushStroke(ctx, drawingPath, x, y); 
+                }
+            } else { 
+                drawLaser(x, y); 
+            }
+        });
+
+        mainCanvas.addEventListener('pointerup', (e) => {
+            const { x, y } = getMousePos(e);
+            mainCanvas.releasePointerCapture(e.pointerId);
+            if (!isDrawingState) return;
+            let hasChange = false;
+            const startPt = drawingPath[0], lastPt = drawingPath[drawingPath.length - 1];
+            const dist = Math.hypot(lastPt.x - startPt.x, lastPt.y - startPt.y);
+            
+            if (isHighlightMode === 'delete_ready') {
+                if (dist <= 10) {
+                    const targetItem = highlightsData.find(h => h.id === deleteHighlightId);
+                    if (targetItem) {
+                        if (targetItem.groupId) {
+                            highlightsData = highlightsData.filter(h => h.groupId !== targetItem.groupId);
+                        } else {
+                            highlightsData = highlightsData.filter(h => h.id !== deleteHighlightId);
+                        }
+                        renderHighlightsSVG();
+                        hasChange = true;
+                    }
+                }
+            } else {
+                if (isHighlightMode && dragStartNode) {
+                    if (dist <= 10) {
+                        tempCtx.clearRect(0, 0, 1920, 1080);
+                        const shape = (isHighlightMode === 'word' || isHighlightMode === 'voca') ? 'circle' : 'rect';
+                        const isVoca = isHighlightMode === 'voca';
+                        addHighlight(dragStartNode, dragStartNode, shape, '#dc2626', null, isVoca);
+                        hasChange = true;
+                    } else if (dragCurrentNode) {
+                        tempCtx.clearRect(0, 0, 1920, 1080);
+                        const shape = (isHighlightMode === 'word' || isHighlightMode === 'voca') ? 'circle' : 'rect';
+                        const isVoca = isHighlightMode === 'voca';
+                        addHighlight(dragStartNode, dragCurrentNode, shape, '#dc2626', null, isVoca);
+                        hasChange = true;
+                    }
+                } else if (!isHighlightMode) {
+                    if (dist > 3 && drawingPath.length >= 2) {
+                        ctx.beginPath(); 
+                        ctx.moveTo((drawingPath[drawingPath.length-2].x + lastPt.x)/2, (drawingPath[drawingPath.length-2].y + lastPt.y)/2); 
+                        ctx.lineTo(lastPt.x, lastPt.y); 
+                        ctx.stroke();
+                        strokePaths.push([...drawingPath]);
+                        hasChange = true;
+                    } else {
+                        ctx.beginPath();
+                        ctx.arc(startPt.x, startPt.y, lastBrushWidth / 2, 0, Math.PI * 2);
+                        ctx.fillStyle = ctx.strokeStyle;
+                        ctx.fill();
+                        strokePaths.push([{...startPt}]);
+                        hasChange = true;
+                    }
+                }
+            }
+
+            isDrawingState = false; isHighlightMode = null; dragStartNode = null; dragCurrentNode = null; drawingPath = []; deleteHighlightId = null;
+            if (hasChange) saveHistory();
+            
+            if (e.pointerType === 'mouse' && !isInsideFooter(y)) {
+                drawLaser(x, y);
+            } else if (e.pointerType !== 'mouse') {
+                if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+            }
+        });
+
+        mainCanvas.addEventListener('pointerleave', () => {
+            if (lctx) lctx.clearRect(0, 0, 1920, 1080);
+        });
+
+        window.onload = () => {
+            switchView('lobby');
+        };
+
+    </script>
+</body>
+</html>
