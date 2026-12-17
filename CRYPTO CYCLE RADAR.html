@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Crypto Cycle Radar — 크립토 과열·공포 시그널 대시보드</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pretendard & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#090D16',
+            panel: '#111827',
+            panelLight: '#182135',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle animations, cross-device safe areas, and scrollbar styling */
+    html, body {
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .safe-top {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-x {
+      padding-left: max(0.875rem, env(safe-area-inset-left, 0px));
+      padding-right: max(0.875rem, env(safe-area-inset-right, 0px));
+    }
+    @media (min-width: 640px) {
+      .safe-x {
+        padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+        padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+      }
+    }
+    @media (min-width: 1024px) {
+      .safe-x {
+        padding-left: max(2rem, env(safe-area-inset-left, 0px));
+        padding-right: max(2rem, env(safe-area-inset-right, 0px));
+      }
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .gauge-needle {
+      transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: 160px 150px;
+    }
+    .gauge-arc-progress {
+      transition: stroke-dashoffset 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .pin-transition {
+      transition: left 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.25);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.45);
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+  </style>
+</head>
+
+<body class="bg-slate-50 text-slate-900 dark:bg-obsidian dark:text-slate-100 min-h-screen transition-colors duration-200 selection:bg-indigo-500/30">
+
+  <!-- Toast Notification Container (No alert() used) -->
+  <div id="toast-container" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-5 sm:bottom-5 z-50 flex flex-col items-center sm:items-end gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Bar (Adaptive for Mobile, Tablet/iPad, Mac & PC) -->
+  <header class="sticky top-0 z-40 safe-top backdrop-blur-xl bg-slate-50/90 dark:bg-obsidian/90 border-b border-slate-200/80 dark:border-slate-800/80 shadow-sm dark:shadow-slate-950/40 transition-colors duration-200">
+    <div class="max-w-[1440px] mx-auto safe-x py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 lg:gap-4">
+      <!-- Top Row on Mobile: Brand + Quick Actions -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <!-- Brand Logo & Title -->
+        <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-emerald-500 via-indigo-500 to-rose-500 p-[2px] shadow-lg shadow-indigo-500/15">
+            <div class="w-full h-full rounded-[10px] bg-white dark:bg-obsidian flex items-center justify-center">
+              <svg class="w-4 h-4 sm:w-5 sm:h-5 text-indigo-500 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+              </svg>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-sm sm:text-lg font-extrabold tracking-tight truncate">CRYPTO CYCLE RADAR</h1>
+              <span id="mode-badge" class="shrink-0 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] sm:text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-soft"></span>
+                LIVE
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">크립토 시장 공포(기회) · 과열(익절) 7대 핵심 시그널 모니터</p>
+          </div>
+        </div>
+
+        <!-- Mobile-only Quick Theme & Refresh Icons -->
+        <div class="flex lg:hidden items-center gap-1.5 shrink-0">
+          <button onclick="refreshAllData()" aria-label="새로고침" class="p-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm active:scale-95 transition-all">
+            <svg id="refresh-icon-mobile" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+          <button onclick="toggleTheme()" aria-label="테마 전환" class="p-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+            <svg class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <svg class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Controls Row (Full-width touch-friendly bar on mobile/tablet, compact inline on desktop) -->
+      <div class="flex items-center justify-between lg:justify-end gap-2 w-full lg:w-auto">
+        <!-- Scenario Selector -->
+        <div class="flex-1 sm:flex-initial grid grid-cols-3 sm:flex items-center bg-slate-100 dark:bg-slate-800/80 rounded-xl p-1 border border-slate-200 dark:border-slate-700/60 text-xs font-medium">
+          <button onclick="switchScenario('live')" id="btn-sc-live" class="sc-btn px-2 sm:px-3 py-1.5 rounded-lg transition-all bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white font-semibold whitespace-nowrap">실시간</button>
+          <button onclick="switchScenario('fear')" id="btn-sc-fear" class="sc-btn px-2 sm:px-3 py-1.5 rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-emerald-500 whitespace-nowrap">바닥 공포장</button>
+          <button onclick="switchScenario('peak')" id="btn-sc-peak" class="sc-btn px-2 sm:px-3 py-1.5 rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-rose-500 whitespace-nowrap">불장 정점</button>
+        </div>
+
+        <!-- Manual Override Modal Trigger -->
+        <button onclick="openOverrideModal()" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-all">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          <span>수동 보정</span>
+        </button>
+
+        <!-- Desktop-only Refresh & Theme Buttons -->
+        <button onclick="refreshAllData()" id="btn-refresh" class="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-all active:scale-95">
+          <svg id="refresh-icon" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>새로고침</span>
+        </button>
+
+        <button onclick="toggleTheme()" aria-label="테마 전환" class="hidden lg:inline-flex p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 transition-all">
+          <svg id="icon-sun" class="w-4 h-4 hidden dark:block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4 block dark:hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-[1440px] mx-auto safe-x py-4 sm:py-6 space-y-5 sm:space-y-6">
+
+    <!-- Market Ticker Strip (2x2 Grid on Mobile, 4-col on Tablet, Flex Strip on Desktop) -->
+    <div class="rounded-2xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 px-3.5 py-3 sm:px-4 text-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:flex lg:flex-wrap items-center gap-2.5 sm:gap-4 lg:gap-x-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 min-w-0">
+          <span class="text-[11px] sm:text-xs text-slate-400 font-medium">BTC</span>
+          <span id="ticker-btc" class="font-mono font-bold text-slate-900 dark:text-white tabular-nums truncate">로딩 중...</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 min-w-0">
+          <span class="text-[11px] sm:text-xs text-slate-400 font-medium">업비트 BTC</span>
+          <span id="ticker-upbit" class="font-mono font-bold text-slate-900 dark:text-white tabular-nums truncate">-</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 min-w-0">
+          <span class="text-[11px] sm:text-xs text-slate-400 font-medium">USD/KRW</span>
+          <span id="ticker-fx" class="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums truncate">-</span>
+        </div>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:gap-1.5 min-w-0">
+          <span class="text-[11px] sm:text-xs text-slate-400 font-medium">총 시가총액</span>
+          <span id="ticker-mcap" class="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums truncate">-</span>
+        </div>
+      </div>
+      <div class="flex items-center justify-between lg:justify-end gap-2 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-100 dark:border-slate-800/80 text-slate-400">
+        <span id="live-api-count" class="font-mono text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 truncate">API 연결 확인 중...</span>
+        <span id="last-updated" class="font-mono text-[11px] shrink-0">-</span>
+      </div>
+    </div>
+
+    <!-- HERO SECTION: Composite Cycle Gauge + 3-Axis Pillar Breakdown + Action Playbook -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+
+      <!-- Left: Master Cycle Thermometer Gauge (5 cols on Desktop) -->
+      <div class="lg:col-span-5 rounded-3xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 flex flex-col justify-between shadow-sm relative overflow-hidden">
+        <!-- Ambient glow based on status -->
+        <div id="hero-glow" class="absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl opacity-15 pointer-events-none bg-indigo-500 transition-colors duration-700"></div>
+
+        <div class="flex items-start justify-between gap-2 relative z-10">
+          <div>
+            <span class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Composite Market Index</span>
+            <h2 class="text-base sm:text-lg font-bold mt-0.5">시장 종합 온도계</h2>
+          </div>
+          <span id="overall-zone-pill" class="shrink-0 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold border bg-slate-100 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700">
+            분석 중...
+          </span>
+        </div>
+
+        <!-- Semi-Circular SVG Gauge -->
+        <div class="relative flex flex-col items-center justify-center my-2">
+          <svg viewBox="0 0 320 180" class="w-full max-w-[260px] sm:max-w-[310px] overflow-visible">
+            <defs>
+              <linearGradient id="cycleGaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#10B981" />
+                <stop offset="28%" stop-color="#06B6D4" />
+                <stop offset="52%" stop-color="#6366F1" />
+                <stop offset="76%" stop-color="#F59E0B" />
+                <stop offset="100%" stop-color="#F43F5E" />
+              </linearGradient>
+            </defs>
+            <!-- Background track arc -->
+            <path d="M 35 150 A 125 125 0 0 1 285 150" fill="none" stroke="currentColor" class="text-slate-200 dark:text-slate-800" stroke-width="20" stroke-linecap="round" />
+            <!-- Colored spectrum arc -->
+            <path d="M 35 150 A 125 125 0 0 1 285 150" fill="none" stroke="url(#cycleGaugeGrad)" stroke-width="20" stroke-linecap="round" opacity="0.92" />
+            <!-- Subtle tick markers -->
+            <g class="stroke-white dark:stroke-panel" stroke-width="2.5" opacity="0.65">
+              <line x1="87" y1="49" x2="96" y2="62" />
+              <line x1="160" y1="25" x2="160" y2="41" />
+              <line x1="233" y1="49" x2="224" y2="62" />
+            </g>
+            <!-- Labels along arc -->
+            <text x="18" y="172" class="fill-emerald-500 text-[11px] font-bold">극공포 0</text>
+            <text x="148" y="14" text-anchor="middle" class="fill-slate-400 text-[10px] font-semibold">중립 50</text>
+            <text x="302" y="172" text-anchor="end" class="fill-rose-500 text-[11px] font-bold">100 극과열</text>
+
+            <!-- Needle -->
+            <g id="gauge-needle" class="gauge-needle" style="transform: rotate(-90deg);">
+              <polygon points="156,150 164,150 160,42" class="fill-slate-800 dark:fill-white" />
+              <circle cx="160" cy="150" r="10" class="fill-slate-900 dark:fill-white" />
+              <circle cx="160" cy="150" r="4.5" class="fill-indigo-500" />
+            </g>
+          </svg>
+
+          <!-- Big Numeric Score -->
+          <div class="-mt-4 text-center">
+            <div class="flex items-baseline justify-center gap-1">
+              <span id="overall-score" class="text-4xl sm:text-5xl font-extrabold font-mono tracking-tight tabular-nums">--</span>
+              <span class="text-sm font-semibold text-slate-400">/ 100</span>
+            </div>
+            <p id="overall-subtitle" class="text-xs sm:text-sm font-semibold mt-1 text-slate-600 dark:text-slate-300">데이터를 수집하고 있습니다...</p>
+          </div>
+        </div>
+
+        <!-- Trigger Summary Counters -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-2.5 pt-4 border-t border-slate-200/70 dark:border-slate-800 relative z-10">
+          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-500/20 p-2.5 text-center">
+            <div class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">공포 · 기회</div>
+            <div class="text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
+              <span id="count-fear">0</span><span class="text-xs font-normal opacity-60">/7</span>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 p-2.5 text-center">
+            <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">중립 · 주의</div>
+            <div class="text-xl font-extrabold font-mono text-slate-700 dark:text-slate-200 tabular-nums mt-0.5">
+              <span id="count-neutral">0</span><span class="text-xs font-normal opacity-60">/7</span>
+            </div>
+          </div>
+          <div class="rounded-2xl bg-rose-500/10 border border-rose-500/20 p-2.5 text-center">
+            <div class="text-[11px] font-semibold text-rose-600 dark:text-rose-400">과열 경고</div>
+            <div class="text-xl font-extrabold font-mono text-rose-600 dark:text-rose-400 tabular-nums mt-0.5">
+              <span id="count-overheat">0</span><span class="text-xs font-normal opacity-60">/7</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: 3-Axis Structural Analysis + Action Playbook (2-col on Tablet portrait, stacked in 7 cols on Desktop) -->
+      <div class="lg:col-span-7 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-1 gap-4 sm:gap-5">
+
+        <!-- 3-Axis Breakdown Card -->
+        <div class="rounded-3xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 p-4 sm:p-6 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">3-Pillar Market Structure</span>
+              <h3 class="text-base font-bold mt-0.5">3축 과열·공포 구조 분해</h3>
+            </div>
+            <span class="text-[11px] text-slate-400 hidden sm:inline">어디서 열기/공포가 발생하는지 분해 진단</span>
+          </div>
+
+          <div class="space-y-4">
+            <!-- Pillar 1: Retail & Sentiment -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200">1축. 투자심리 · 대중 FOMO</span>
+                  <span class="text-[11px] text-slate-400 hidden sm:inline">(공포탐욕 · 위키조회수 · 앱 순위)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="pillar-retail-label" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">-</span>
+                  <span id="pillar-retail-score" class="font-mono font-bold tabular-nums w-9 text-right">--</span>
+                </div>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div id="pillar-retail-bar" class="h-full rounded-full transition-all duration-700 bg-indigo-500" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Pillar 2: Valuation & Cycle Trend -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200">2축. 추세 · 밸류에이션 과열</span>
+                  <span class="text-[11px] text-slate-400 hidden sm:inline">(총시총 주봉 RSI · 메이어 배수)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="pillar-val-label" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">-</span>
+                  <span id="pillar-val-score" class="font-mono font-bold tabular-nums w-9 text-right">--</span>
+                </div>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div id="pillar-val-bar" class="h-full rounded-full transition-all duration-700 bg-cyan-500" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <!-- Pillar 3: Leverage & Domestic Heat -->
+            <div>
+              <div class="flex items-center justify-between text-xs mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                  <span class="font-bold text-slate-800 dark:text-slate-200">3축. 레버리지 · 수급 쏠림</span>
+                  <span class="text-[11px] text-slate-400 hidden sm:inline">(김치프리미엄 7D · BTC 펀딩비 7D)</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="pillar-lev-label" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">-</span>
+                  <span id="pillar-lev-score" class="font-mono font-bold tabular-nums w-9 text-right">--</span>
+                </div>
+              </div>
+              <div class="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div id="pillar-lev-bar" class="h-full rounded-full transition-all duration-700 bg-amber-500" style="width: 50%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Synthesis & Action Guide Card -->
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 to-slate-800 dark:from-panelLight dark:to-panel text-white border border-slate-700/80 p-4 sm:p-6 shadow-sm flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="flex items-center gap-2">
+                <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+                  </svg>
+                </span>
+                <h3 class="text-sm font-bold tracking-tight">현재 시장 입체 진단 & 대응 체크리스트</h3>
+              </div>
+              <span id="playbook-tag" class="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200">DIAGNOSIS</span>
+            </div>
+            <p id="playbook-summary" class="text-sm text-slate-200 leading-relaxed">
+              실시간 지표 데이터를 취합하여 시장 사이클 위치를 정밀 분석 중입니다...
+            </p>
+          </div>
+
+          <div id="playbook-bullets" class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-300">
+            <!-- Dynamically populated -->
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- CORE 7 SIGNALS GRID HEADER -->
+    <section class="space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-indigo-500 dark:text-indigo-400">Core 7 Indicators</span>
+          <h2 class="text-lg sm:text-xl font-extrabold tracking-tight mt-0.5">7대 핵심 공포·과열 시그널 상세</h2>
+        </div>
+        <!-- Filter Pills (Horizontally scrollable on ultra-narrow phones) -->
+        <div class="flex items-center gap-1.5 text-xs font-medium overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
+          <button onclick="filterCards('all')" id="flt-all" class="flt-btn shrink-0 px-3 py-2 sm:py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-semibold transition-all">전체 (7)</button>
+          <button onclick="filterCards('overheat')" id="flt-overheat" class="flt-btn shrink-0 px-3 py-2 sm:py-1.5 rounded-xl bg-white dark:bg-panel text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-rose-500/50 transition-all">과열/주의만</button>
+          <button onclick="filterCards('fear')" id="flt-fear" class="flt-btn shrink-0 px-3 py-2 sm:py-1.5 rounded-xl bg-white dark:bg-panel text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 transition-all">공포/기회만</button>
+        </div>
+      </div>
+
+      <!-- 7 Cards Responsive Grid (1-col Mobile, 2-col Tablet, 3-col Desktop; Card #7 spans full row cleanly) -->
+      <div id="core-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+        <!-- Cards rendered via JS for clean consistency & dynamic updates -->
+      </div>
+    </section>
+
+    <!-- BONUS INSTITUTIONAL SIGNALS (Extra Value Section) -->
+    <section class="space-y-4 pt-2">
+      <div class="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider text-cyan-500">Pro Cycle Add-ons</span>
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight mt-0.5">함께 보면 정확도가 높아지는 보조 사이클 지표</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">핵심 7대 지표를 보완하여 대세 바닥(200주선)과 알트코인 말기 버블(도미넌스·파이사이클)을 교차 검증합니다.</p>
+        </div>
+      </div>
+
+      <div id="bonus-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Bonus cards rendered via JS -->
+      </div>
+    </section>
+
+    <!-- QUICK REFERENCE MATRIX (Card list on Mobile, Full Table on Tablet/PC) -->
+    <section class="rounded-3xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm">
+      <div class="px-4 sm:px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">시그널 기준표 및 데이터 출처 요약</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">각 지표의 실시간 연동 API와 공포/과열 판정 기준을 투명하게 확인합니다.</p>
+        </div>
+        <button onclick="copySummaryReport()" class="inline-flex items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all active:scale-95">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+          </svg>
+          현재 리포트 복사
+        </button>
+      </div>
+
+      <!-- Mobile-Optimized Vertical Summary List (< md) -->
+      <div id="summary-mobile-list" class="md:hidden divide-y divide-slate-200/70 dark:divide-slate-800/80">
+        <!-- Rendered via JS -->
+      </div>
+
+      <!-- Tablet / Mac / PC Table (>= md) -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 dark:bg-slate-900/60 text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-800">
+            <tr>
+              <th class="py-3 px-5 font-semibold">시그널 지표</th>
+              <th class="py-3 px-4 font-semibold">현재 값</th>
+              <th class="py-3 px-4 font-semibold">공포(기회) 기준</th>
+              <th class="py-3 px-4 font-semibold">과열(경고) 기준</th>
+              <th class="py-3 px-4 font-semibold">현재 판정</th>
+              <th class="py-3 px-5 font-semibold">실시간 데이터 소스</th>
+            </tr>
+          </thead>
+          <tbody id="summary-table-body" class="divide-y divide-slate-200/60 dark:divide-slate-800/80">
+            <!-- Rendered via JS -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Disclaimer Footer -->
+    <footer class="pt-2 pb-6 text-center text-[11px] text-slate-400 dark:text-slate-500 space-y-1">
+      <p>본 대시보드는 무료 공개 API를 브라우저에서 직접 호출해 산출하며, 투자 판단을 돕기 위한 정보 제공 목적입니다.</p>
+      <p>과거 사이클 통계에 기반한 시그널은 미래 수익을 보장하지 않으며, 최종 투자 결정과 책임은 본인에게 있습니다.</p>
+    </footer>
+  </main>
+
+  <!-- MANUAL OVERRIDE & SIMULATOR MODAL (Bottom-sheet on mobile, centered modal on tablet/PC) -->
+  <div id="override-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center sm:p-4 bg-slate-950/70 backdrop-blur-sm">
+    <div class="w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex flex-col rounded-t-3xl sm:rounded-3xl bg-white dark:bg-panel border-t sm:border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold">시그널 수동 보정 / 시나리오 테스트</h3>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">TradingView 주봉 RSI나 특정 지표 수치를 직접 입력해 시나리오를 테스트하세요.</p>
+        </div>
+        <button onclick="closeOverrideModal()" aria-label="닫기" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="override-modal-body" class="p-4 sm:p-6 overflow-y-auto space-y-4 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+          <!-- 1. Fear & Greed -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">1. 공포·탐욕 지수 (오늘 / 7일 평균)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <span class="text-[11px] text-slate-400">오늘 (0~100)</span>
+                <input id="inp-fng-now" type="number" inputmode="decimal" min="0" max="100" step="1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+              </div>
+              <div>
+                <span class="text-[11px] text-slate-400">7일 평균</span>
+                <input id="inp-fng-7d" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Weekly RSI -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">2. 총시총 주봉 RSI (14)</label>
+            <span class="text-[11px] text-slate-400">과열 85~90+ / 공포 30~40-</span>
+            <input id="inp-rsi" type="number" inputmode="decimal" min="0" max="100" step="0.1" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+          </div>
+
+          <!-- 3. Kimchi Premium -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">3. 김치프리미엄 7일 평균 (%)</label>
+            <span class="text-[11px] text-slate-400">과열 6~8%+ (단, F&G 7일평균 ≥ 50 동시충족)</span>
+            <input id="inp-kimp" type="number" inputmode="decimal" min="-15" max="40" step="0.05" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+          </div>
+
+          <!-- 4. Mayer Multiple -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">4. 메이어 배수 (BTC ÷ 200D SMA)</label>
+            <span class="text-[11px] text-slate-400">과열 2.4+ / 저평가 0.8-</span>
+            <input id="inp-mayer" type="number" inputmode="decimal" min="0.2" max="5" step="0.01" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+          </div>
+
+          <!-- 5. Funding Rate -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">5. BTC 펀딩비 7일 평균 (%)</label>
+            <span class="text-[11px] text-slate-400">8시간 기준 (과열 0.03%+ / 공포 0% 이하)</span>
+            <input id="inp-funding" type="number" inputmode="decimal" min="-0.2" max="0.3" step="0.001" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+          </div>
+
+          <!-- 6. Wikipedia Views Multiplier -->
+          <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+            <label class="font-bold block mb-1.5">6. 위키 조회수 배수 (7D평균 ÷ 180D중앙값)</label>
+            <span class="text-[11px] text-slate-400">과열 3.0x 이상</span>
+            <input id="inp-wiki" type="number" inputmode="decimal" min="0.1" max="15" step="0.05" class="mt-1 w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+          </div>
+
+          <!-- 7. Apple App Store Rankings -->
+          <div id="modal-section-apps" class="sm:col-span-2 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 space-y-2.5">
+            <div>
+              <label class="font-bold block">7. 거래소 앱 무료 순위 (Apple App Store 전체 무료)</label>
+              <p class="text-[11px] text-slate-400 mt-0.5">100위 밖이거나 차트 미진입 시 <span class="font-mono">0</span> 또는 <span class="font-mono">101</span>을 입력하세요.</p>
+            </div>
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+              <div>
+                <span class="text-[11px] text-slate-400">🇺🇸 코인베이스</span>
+                <input id="inp-ios-cb" type="number" inputmode="numeric" min="0" max="200" step="1" class="mt-1 w-full px-2.5 sm:px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+              </div>
+              <div>
+                <span class="text-[11px] text-slate-400">🇰🇷 업비트</span>
+                <input id="inp-ios-upbit" type="number" inputmode="numeric" min="0" max="200" step="1" class="mt-1 w-full px-2.5 sm:px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+              </div>
+              <div>
+                <span class="text-[11px] text-slate-400">🇰🇷 빗썸</span>
+                <input id="inp-ios-bithumb" type="number" inputmode="numeric" min="0" max="200" step="1" class="mt-1 w-full px-2.5 sm:px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-mono text-base sm:text-xs" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 sm:px-6 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-900/40" style="padding-bottom: max(0.875rem, env(safe-area-inset-bottom, 0px));">
+        <button onclick="resetToLive()" class="px-3 sm:px-4 py-2.5 sm:py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-all">
+          실시간 복원
+        </button>
+        <div class="flex items-center gap-2">
+          <button onclick="closeOverrideModal()" class="px-3.5 py-2.5 sm:py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 dark:hover:text-white transition-all">취소</button>
+          <button onclick="applyManualOverrides()" class="px-5 py-2.5 sm:py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-md shadow-indigo-600/20 transition-all active:scale-95">
+            적용하기
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    /**
+     * ============================================================================
+     * CRYPTO CYCLE RADAR — Core Data Engine, Live API Connectors & Scoring Logic
+     * ============================================================================
+     * Connects directly from the browser to keyless, CORS-enabled public endpoints:
+     * 1. Alternative.me   -> Fear & Greed Index (Today + 7D Avg + 14D History)
+     * 2. Binance Spot     -> BTC 360D Daily (Mayer Multiple, Pi Cycle, Kimchi Ref)
+     *                        + Top 5 Major Weekly Klines (Total Market Cap Weekly RSI proxy + 200W SMA)
+     * 3. Binance Futures  -> BTCUSDT Perpetual 21x8h Funding Rates (Exact 7D Avg)
+     * 4. Upbit + FX API   -> KRW-BTC 7D Daily + USD/KRW FX (Exact 7D Avg Kimchi Premium)
+     * 5. Wikimedia REST   -> Bitcoin English Wikipedia Daily Views (7D Mean / 180D Median)
+     * 6. Apple iTunes RSS -> US Top 100 Free (Coinbase) & KR Top 100 Free (Upbit, Bithumb)
+     * 7. CoinLore Global  -> Live Total Market Cap & BTC Dominance
+     */
+
+    // Global application state
+    const appState = {
+      scenario: 'live', // 'live' | 'fear' | 'peak' | 'manual'
+      filter: 'all',    // 'all' | 'overheat' | 'fear'
+      lastUpdated: null,
+      liveSnapshot: null, // Caches the real fetched data so switching back from scenarios is instant
+      market: {
+        btcUsd: 92500,
+        upbitKrw: 132500000,
+        usdKrw: 1425,
+        totalMcap: 3.15e12,
+        btcDom: 57.5,
+      },
+      // Core 7 Metrics State
+      metrics: {
+        fng: {
+          now: 52,
+          avg7d: 50,
+          classification: 'Neutral',
+          history: [48, 50, 46, 51, 53, 49, 52],
+          sourceStatus: 'loading', // 'live' | 'fallback' | 'sim' | 'manual'
+          sourceName: 'Alternative.me API',
+        },
+        weeklyRsi: {
+          value: 58.4,
+          btcRsi: 56.2,
+          history: [51, 53, 55, 54, 57, 56, 58.4],
+          sourceStatus: 'loading',
+          sourceName: 'Binance 시총상위 5대코인 가중 주봉 RSI(14)',
+        },
+        kimp: {
+          avg7d: 1.45,
+          today: 1.62,
+          history: [1.1, 1.3, 1.2, 1.5, 1.7, 1.6, 1.62],
+          sourceStatus: 'loading',
+          sourceName: 'Upbit + Binance + Frankfurter/ER 환율',
+        },
+        mayer: {
+          value: 1.28,
+          sma200: 72200,
+          btcPrice: 92500,
+          history: [1.15, 1.18, 1.20, 1.22, 1.25, 1.26, 1.28],
+          sourceStatus: 'loading',
+          sourceName: 'Binance BTCUSDT 일봉 (200D SMA)',
+        },
+        funding: {
+          avg7d: 0.0112, // in percent (0.01% = neutral baseline)
+          latest: 0.0100,
+          annualized: 12.26,
+          history: [0.01, 0.011, 0.012, 0.0105, 0.013, 0.011, 0.01],
+          sourceStatus: 'loading',
+          sourceName: 'Binance 선물 BTCUSDT 펀딩비 (21회/7일)',
+        },
+        wiki: {
+          ratio: 1.12,
+          recent7Avg: 8450,
+          prev180Median: 7540,
+          history: [7600, 7900, 8100, 8300, 8600, 8800, 8450],
+          sourceStatus: 'loading',
+          sourceName: 'Wikimedia REST API (en.wiki/Bitcoin)',
+        },
+        appRank: {
+          coinbase: null, // null means > 100 (outside top 100)
+          upbit: null,
+          bithumb: null,
+          sourceStatus: 'loading',
+          sourceName: 'Apple App Store 무료 Top 100 RSS (US/KR)',
+        },
+      },
+      // Bonus 3 Pro Metrics
+      bonus: {
+        sma200w: {
+          ratio: 1.85,
+          smaPrice: 50000,
+          sourceStatus: 'loading',
+        },
+        btcDom: {
+          value: 57.5,
+          ethDom: 12.8,
+          sourceStatus: 'loading',
+        },
+        piCycle: {
+          proximityPct: 74.2, // 111DMA / (350DMA * 2) * 100 -> >=100% is Cycle Top Cross
+          sma111: 86000,
+          sma350x2: 116000,
+          sourceStatus: 'loading',
+        }
+      }
+    };
+
+    // Historical Preset Scenarios for instant simulation / learning
+    const SCENARIOS = {
+      fear: {
+        label: '2022 FTX 폭락급 극공포장 (시뮬레이션)',
+        market: { btcUsd: 16400, upbitKrw: 21500000, usdKrw: 1335, totalMcap: 0.81e12, btcDom: 40.2 },
+        metrics: {
+          fng: { now: 8, avg7d: 12, classification: 'Extreme Fear', history: [18, 15, 13, 11, 10, 9, 8] },
+          weeklyRsi: { value: 29.4, btcRsi: 27.8, history: [38, 36, 34, 33, 31, 30, 29.4] },
+          kimp: { avg7d: -1.45, today: -1.80, history: [-0.8, -1.1, -1.3, -1.5, -1.7, -1.9, -1.8] },
+          mayer: { value: 0.64, sma200: 25600, btcPrice: 16400, history: [0.78, 0.75, 0.72, 0.70, 0.68, 0.66, 0.64] },
+          funding: { avg7d: -0.018, latest: -0.024, annualized: -19.7, history: [-0.005, -0.01, -0.015, -0.02, -0.022, -0.025, -0.024] },
+          wiki: { ratio: 0.68, recent7Avg: 4800, prev180Median: 7050, history: [6200, 5800, 5500, 5200, 5000, 4900, 4800] },
+          appRank: { coinbase: null, upbit: null, bithumb: null },
+        },
+        bonus: {
+          sma200w: { ratio: 0.72, smaPrice: 22800 },
+          btcDom: { value: 40.2, ethDom: 18.4 },
+          piCycle: { proximityPct: 38.5, sma111: 19500, sma350x2: 50600 },
+        }
+      },
+      peak: {
+        label: '2021 불장 말기 극과열 정점 (시뮬레이션)',
+        market: { btcUsd: 168000, upbitKrw: 263000000, usdKrw: 1435, totalMcap: 5.85e12, btcDom: 41.8 },
+        metrics: {
+          fng: { now: 88, avg7d: 84, classification: 'Extreme Greed', history: [78, 80, 82, 84, 86, 87, 88] },
+          weeklyRsi: { value: 89.2, btcRsi: 87.5, history: [76, 79, 82, 84, 86, 88, 89.2] },
+          kimp: { avg7d: 9.15, today: 10.4, history: [7.2, 8.1, 8.6, 9.2, 9.8, 10.1, 10.4] },
+          mayer: { value: 2.62, sma200: 64100, btcPrice: 168000, history: [2.1, 2.2, 2.3, 2.4, 2.48, 2.55, 2.62] },
+          funding: { avg7d: 0.054, latest: 0.068, annualized: 59.1, history: [0.032, 0.041, 0.048, 0.055, 0.060, 0.065, 0.068] },
+          wiki: { ratio: 4.15, recent7Avg: 34500, prev180Median: 8310, history: [18000, 22000, 26000, 30000, 35000, 38000, 34500] },
+          appRank: { coinbase: 2, upbit: 4, bithumb: 7 },
+        },
+        bonus: {
+          sma200w: { ratio: 3.45, smaPrice: 48700 },
+          btcDom: { value: 41.8, ethDom: 19.2 },
+          piCycle: { proximityPct: 101.4, sma111: 142000, sma350x2: 140000 },
+        }
+      }
+    };
+
+    /**
+     * ============================================================================
+     * UTILITY HELPERS
+     * ============================================================================
+     */
+    async function fetchWithTimeout(url, timeoutMs = 8500) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return await res.json();
+      } catch (err) {
+        clearTimeout(timer);
+        throw err;
+      }
+    }
+
+    function mean(arr) {
+      if (!arr || arr.length === 0) return 0;
+      return arr.reduce((a, b) => a + b, 0) / arr.length;
+    }
+
+    function clamp(val, min, max) {
+      return Math.min(Math.max(val, min), max);
+    }
+
+    function median(arr) {
+      if (!arr || arr.length === 0) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    // Wilder's RSI(14) calculation
+    function calculateWilderRSI(closes, period = 14) {
+      if (!closes || closes.length < period + 1) return { current: 50, series: [] };
+      const gains = [];
+      const losses = [];
+      for (let i = 1; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        gains.push(diff > 0 ? diff : 0);
+        losses.push(diff < 0 ? Math.abs(diff) : 0);
+      }
+      let avgGain = mean(gains.slice(0, period));
+      let avgLoss = mean(losses.slice(0, period));
+      const rsiSeries = [];
+
+      const calcRsi = (g, l) => (l === 0 ? 100 : 100 - (100 / (1 + g / l)));
+      rsiSeries.push(calcRsi(avgGain, avgLoss));
+
+      for (let i = period; i < gains.length; i++) {
+        avgGain = (avgGain * (period - 1) + gains[i]) / period;
+        avgLoss = (avgLoss * (period - 1) + losses[i]) / period;
+        rsiSeries.push(calcRsi(avgGain, avgLoss));
+      }
+      return {
+        current: rsiSeries[rsiSeries.length - 1],
+        series: rsiSeries.slice(-10)
+      };
+    }
+
+    function formatDateYYYYMMDD(date) {
+      const y = date.getUTCFullYear();
+      const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(date.getUTCDate()).padStart(2, '0');
+      return `${y}${m}${d}`;
+    }
+
+    function formatDateISO(date) {
+      return date.toISOString().slice(0, 10);
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-900 dark:bg-slate-800 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warn: 'bg-amber-600 text-white border-amber-500',
+      };
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl text-xs font-semibold border shadow-xl transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * ============================================================================
+     * LIVE DATA FETCHERS (All Keyless & CORS-Open)
+     * ============================================================================
+     */
+
+    // 1. Fear & Greed Index (Alternative.me)
+    async function fetchFearAndGreed() {
+      const data = await fetchWithTimeout('https://api.alternative.me/fng/?limit=14');
+      if (!data || !data.data || data.data.length === 0) throw new Error('Empty F&G');
+      const items = data.data.map(d => parseInt(d.value, 10));
+      const now = items[0];
+      const avg7d = mean(items.slice(0, 7));
+      appState.metrics.fng = {
+        ...appState.metrics.fng,
+        now,
+        avg7d: Number(avg7d.toFixed(1)),
+        classification: data.data[0].value_classification,
+        history: items.slice(0, 10).reverse(),
+        sourceStatus: 'live',
+      };
+    }
+
+    // 2. CoinLore Global Market Cap & Dominance
+    async function fetchGlobalMarket() {
+      const data = await fetchWithTimeout('https://api.coinlore.net/api/global/');
+      if (!Array.isArray(data) || !data[0]) throw new Error('Empty CoinLore global');
+      const g = data[0];
+      appState.market.totalMcap = parseFloat(g.total_mcap) || appState.market.totalMcap;
+      appState.market.btcDom = parseFloat(g.btc_d) || appState.market.btcDom;
+      appState.bonus.btcDom = {
+        value: parseFloat(g.btc_d) || 57.5,
+        ethDom: parseFloat(g.eth_d) || 12.5,
+        sourceStatus: 'live',
+      };
+    }
+
+    // 3. Binance BTC Daily Klines (360d -> Mayer Multiple, Pi Cycle, Kimchi Ref)
+    async function fetchBinanceDailyAndMayer() {
+      const klines = await fetchWithTimeout('https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=360');
+      if (!Array.isArray(klines) || klines.length < 200) throw new Error('Insufficient daily klines');
+
+      const closes = klines.map(k => parseFloat(k[4]));
+      const latestClose = closes[closes.length - 1];
+      appState.market.btcUsd = latestClose;
+
+      // Exact 200D SMA & Mayer Multiple
+      const sma200 = mean(closes.slice(-200));
+      const mayer = latestClose / sma200;
+
+      // Last 10 days Mayer history
+      const mayerHist = [];
+      for (let offset = 9; offset >= 0; offset--) {
+        const idx = closes.length - 1 - offset;
+        if (idx >= 199) {
+          const s200 = mean(closes.slice(idx - 199, idx + 1));
+          mayerHist.push(Number((closes[idx] / s200).toFixed(2)));
+        }
+      }
+
+      appState.metrics.mayer = {
+        ...appState.metrics.mayer,
+        value: Number(mayer.toFixed(2)),
+        sma200: Math.round(sma200),
+        btcPrice: Math.round(latestClose),
+        history: mayerHist,
+        sourceStatus: 'live',
+      };
+
+      // Bonus: Pi Cycle Top Proximity (111DMA vs 350DMA * 2)
+      if (closes.length >= 350) {
+        const sma111 = mean(closes.slice(-111));
+        const sma350x2 = mean(closes.slice(-350)) * 2;
+        appState.bonus.piCycle = {
+          proximityPct: Number(((sma111 / sma350x2) * 100).toFixed(1)),
+          sma111: Math.round(sma111),
+          sma350x2: Math.round(sma350x2),
+          sourceStatus: 'live',
+        };
+      }
+
+      // Return daily close map (YYYY-MM-DD -> close) for Kimchi Premium 7D match
+      const dailyMap = {};
+      klines.slice(-14).forEach(k => {
+        const dateKey = new Date(k[0]).toISOString().slice(0, 10);
+        dailyMap[dateKey] = parseFloat(k[4]);
+      });
+      return dailyMap;
+    }
+
+    // 4. Total Market Cap Proxy Weekly RSI (Top 5 Major Basket Weighted Weekly Candles + BTC 200W SMA)
+    async function fetchWeeklyRSI() {
+      const symbols = [
+        { sym: 'BTCUSDT', weight: 0.62, limit: 205 },
+        { sym: 'ETHUSDT', weight: 0.16, limit: 45 },
+        { sym: 'XRPUSDT', weight: 0.08, limit: 45 },
+        { sym: 'BNBUSDT', weight: 0.07, limit: 45 },
+        { sym: 'SOLUSDT', weight: 0.07, limit: 45 },
+      ];
+
+      const results = await Promise.allSettled(
+        symbols.map(s => fetchWithTimeout(`https://api.binance.com/api/v3/klines?symbol=${s.sym}&interval=1w&limit=${s.limit}`))
+      );
+
+      // BTC Weekly is required as anchor
+      if (results[0].status !== 'fulfilled' || !Array.isArray(results[0].value)) {
+        throw new Error('BTC weekly klines failed');
+      }
+
+      const btcWeeklyCloses = results[0].value.map(k => parseFloat(k[4]));
+      const btcRsiObj = calculateWilderRSI(btcWeeklyCloses.slice(-45), 14);
+
+      // Bonus: 200-Week SMA Ratio
+      const wLen = Math.min(200, btcWeeklyCloses.length);
+      const sma200w = mean(btcWeeklyCloses.slice(-wLen));
+      const latestBtcW = btcWeeklyCloses[btcWeeklyCloses.length - 1];
+      appState.bonus.sma200w = {
+        ratio: Number((latestBtcW / sma200w).toFixed(2)),
+        smaPrice: Math.round(sma200w),
+        sourceStatus: 'live',
+      };
+
+      // Construct Market-Cap Weighted Basket Weekly Index (last 40 weeks)
+      const windowLen = 40;
+      const validSeries = [];
+      results.forEach((res, i) => {
+        if (res.status === 'fulfilled' && Array.isArray(res.value) && res.value.length >= windowLen) {
+          const closes = res.value.slice(-windowLen).map(k => parseFloat(k[4]));
+          const lastVal = closes[closes.length - 1] || 1;
+          validSeries.push({
+            weight: symbols[i].weight,
+            normalized: closes.map(c => c / lastVal), // normalized so current price = 1.0
+          });
+        }
+      });
+
+      const totalW = validSeries.reduce((acc, s) => acc + s.weight, 0);
+      const compositeCloses = [];
+      for (let t = 0; t < windowLen; t++) {
+        let sum = 0;
+        validSeries.forEach(s => {
+          sum += (s.weight / totalW) * s.normalized[t];
+        });
+        compositeCloses.push(sum * 100);
+      }
+
+      const compRsiObj = calculateWilderRSI(compositeCloses, 14);
+
+      appState.metrics.weeklyRsi = {
+        ...appState.metrics.weeklyRsi,
+        value: Number(compRsiObj.current.toFixed(1)),
+        btcRsi: Number(btcRsiObj.current.toFixed(1)),
+        history: compRsiObj.series.map(v => Number(v.toFixed(1))),
+        sourceStatus: 'live',
+      };
+    }
+
+    // 5. Kimchi Premium 7-Day Average (Upbit + Binance + USD/KRW FX)
+    async function fetchKimchiPremium(binanceDailyMap) {
+      const today = new Date();
+      const past14 = new Date(today.getTime() - 14 * 86400000);
+
+      const [upbitRes, fxLatestRes, fxHistRes] = await Promise.allSettled([
+        fetchWithTimeout('https://api.upbit.com/v1/candles/days?market=KRW-BTC&count=7'),
+        fetchWithTimeout('https://open.er-api.com/v6/latest/USD'),
+        fetchWithTimeout(`https://api.frankfurter.app/${formatDateISO(past14)}..${formatDateISO(today)}?from=USD&to=KRW`),
+      ]);
+
+      if (upbitRes.status !== 'fulfilled' || !Array.isArray(upbitRes.value)) {
+        throw new Error('Upbit candles failed');
+      }
+
+      // Extract latest USD/KRW rate
+      let fallbackFx = 1425;
+      if (fxLatestRes.status === 'fulfilled' && fxLatestRes.value?.rates?.KRW) {
+        fallbackFx = fxLatestRes.value.rates.KRW;
+      }
+      appState.market.usdKrw = fallbackFx;
+
+      // Build historical FX map (YYYY-MM-DD -> KRW)
+      const fxRates = (fxHistRes.status === 'fulfilled' && fxHistRes.value?.rates) ? fxHistRes.value.rates : {};
+      const sortedFxDates = Object.keys(fxRates).sort();
+      const getFxForDate = (dateStr) => {
+        if (fxRates[dateStr]?.KRW) return fxRates[dateStr].KRW;
+        for (let i = sortedFxDates.length - 1; i >= 0; i--) {
+          if (sortedFxDates[i] <= dateStr && fxRates[sortedFxDates[i]]?.KRW) {
+            return fxRates[sortedFxDates[i]].KRW;
+          }
+        }
+        return fallbackFx;
+      };
+
+      const upbitCandles = upbitRes.value;
+      if (upbitCandles[0]?.trade_price) {
+        appState.market.upbitKrw = upbitCandles[0].trade_price;
+      }
+
+      const premiums = [];
+      upbitCandles.forEach(c => {
+        const dateKey = (c.candle_date_time_utc || '').slice(0, 10);
+        const krwPrice = parseFloat(c.trade_price);
+        const usdPrice = (binanceDailyMap && binanceDailyMap[dateKey]) || appState.market.btcUsd;
+        const fx = getFxForDate(dateKey);
+        if (krwPrice > 0 && usdPrice > 0 && fx > 0) {
+          const prem = ((krwPrice / (usdPrice * fx)) - 1) * 100;
+          if (Number.isFinite(prem) && Math.abs(prem) < 40) {
+            premiums.push(Number(prem.toFixed(2)));
+          }
+        }
+      });
+
+      if (premiums.length === 0) throw new Error('No valid Kimchi premium points');
+
+      appState.metrics.kimp = {
+        ...appState.metrics.kimp,
+        today: premiums[0],
+        avg7d: Number(mean(premiums).toFixed(2)),
+        history: [...premiums].reverse(),
+        sourceStatus: 'live',
+      };
+    }
+
+    // 6. BTC Perpetual Funding Rate 7-Day Average (Binance Futures 21 x 8h settlements)
+    async function fetchFundingRate() {
+      const data = await fetchWithTimeout('https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=21');
+      if (!Array.isArray(data) || data.length === 0) throw new Error('Empty funding rates');
+
+      const ratesPct = data.map(d => parseFloat(d.fundingRate) * 100);
+      const avg7d = mean(ratesPct);
+      const latest = ratesPct[ratesPct.length - 1];
+      const annualized = avg7d * 3 * 365;
+
+      appState.metrics.funding = {
+        ...appState.metrics.funding,
+        avg7d: Number(avg7d.toFixed(4)),
+        latest: Number(latest.toFixed(4)),
+        annualized: Number(annualized.toFixed(1)),
+        history: ratesPct.slice(-10).map(v => Number(v.toFixed(4))),
+        sourceStatus: 'live',
+      };
+    }
+
+    // 7. Bitcoin Wikipedia Pageviews Multiplier (Recent 7D Mean / Prev 180D Median)
+    async function fetchWikipediaViews() {
+      const endDate = new Date(Date.now() - 86400000);
+      const startDate = new Date(endDate.getTime() - 195 * 86400000);
+      const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/Bitcoin/daily/${formatDateYYYYMMDD(startDate)}/${formatDateYYYYMMDD(endDate)}`;
+
+      const data = await fetchWithTimeout(url);
+      if (!data || !Array.isArray(data.items) || data.items.length < 30) {
+        throw new Error('Insufficient Wikipedia pageview data');
+      }
+
+      const views = data.items.map(item => Number(item.views) || 0);
+      const recent7 = views.slice(-7);
+      const prev180 = views.slice(Math.max(0, views.length - 187), views.length - 7);
+
+      const recent7Avg = mean(recent7);
+      const prev180Median = median(prev180) || 1;
+      const ratio = recent7Avg / prev180Median;
+
+      appState.metrics.wiki = {
+        ...appState.metrics.wiki,
+        ratio: Number(ratio.toFixed(2)),
+        recent7Avg: Math.round(recent7Avg),
+        prev180Median: Math.round(prev180Median),
+        history: views.slice(-10),
+        sourceStatus: 'live',
+      };
+    }
+
+    // 8. Apple App Store Top Free Rankings (US Coinbase, KR Upbit & Bithumb)
+    async function fetchAppStoreRankings() {
+      const [usRes, krRes] = await Promise.allSettled([
+        fetchWithTimeout('https://itunes.apple.com/us/rss/topfreeapplications/limit=100/json'),
+        fetchWithTimeout('https://itunes.apple.com/kr/rss/topfreeapplications/limit=100/json'),
+      ]);
+
+      let anyOk = false;
+      let coinbaseRank = null;
+      let upbitRank = null;
+      let bithumbRank = null;
+
+      if (usRes.status === 'fulfilled' && Array.isArray(usRes.value?.feed?.entry)) {
+        anyOk = true;
+        const entries = usRes.value.feed.entry;
+        const idx = entries.findIndex(e => {
+          const appId = e?.id?.attributes?.['im:id'] || '';
+          const name = (e?.['im:name']?.label || '').toLowerCase();
+          return appId === '886427730' || (name.includes('coinbase') && !name.includes('wallet'));
+        });
+        if (idx !== -1) coinbaseRank = idx + 1;
+      }
+
+      if (krRes.status === 'fulfilled' && Array.isArray(krRes.value?.feed?.entry)) {
+        anyOk = true;
+        const entries = krRes.value.feed.entry;
+        const uIdx = entries.findIndex(e => {
+          const appId = e?.id?.attributes?.['im:id'] || '';
+          const name = (e?.['im:name']?.label || '').toLowerCase();
+          return appId === '1256371195' || name.includes('업비트') || name.includes('upbit');
+        });
+        if (uIdx !== -1) upbitRank = uIdx + 1;
+
+        const bIdx = entries.findIndex(e => {
+          const appId = e?.id?.attributes?.['im:id'] || '';
+          const name = (e?.['im:name']?.label || '').toLowerCase();
+          return appId === '1299421592' || name.includes('빗썸') || name.includes('bithumb');
+        });
+        if (bIdx !== -1) bithumbRank = bIdx + 1;
+      }
+
+      if (!anyOk) {
+        appState.metrics.appRank.sourceStatus = 'fallback';
+        throw new Error('Apple App Store RSS unavailable');
+      }
+
+      appState.metrics.appRank = {
+        ...appState.metrics.appRank,
+        coinbase: coinbaseRank,
+        upbit: upbitRank,
+        bithumb: bithumbRank,
+        sourceStatus: 'live',
+      };
+    }
+
+    // Master Fetch Orchestrator
+    async function refreshAllData(silent = false) {
+      const btnIcon = document.getElementById('refresh-icon');
+      const btnIconMob = document.getElementById('refresh-icon-mobile');
+      if (btnIcon) btnIcon.classList.add('animate-spin');
+      if (btnIconMob) btnIconMob.classList.add('animate-spin');
+
+      appState.scenario = 'live';
+      updateScenarioButtons();
+
+      // Run Binance Daily first so Kimchi Premium can match exact dates, run all others concurrently!
+      let binanceDailyMap = null;
+      const tasks = [
+        fetchFearAndGreed().catch(() => { appState.metrics.fng.sourceStatus = 'fallback'; }),
+        fetchGlobalMarket().catch(() => { appState.bonus.btcDom.sourceStatus = 'fallback'; }),
+        fetchBinanceDailyAndMayer()
+          .then(map => { binanceDailyMap = map; })
+          .catch(() => {
+            appState.metrics.mayer.sourceStatus = 'fallback';
+            appState.bonus.piCycle.sourceStatus = 'fallback';
+          }),
+        fetchWeeklyRSI().catch(() => {
+          appState.metrics.weeklyRsi.sourceStatus = 'fallback';
+          appState.bonus.sma200w.sourceStatus = 'fallback';
+        }),
+        fetchFundingRate().catch(() => { appState.metrics.funding.sourceStatus = 'fallback'; }),
+        fetchWikipediaViews().catch(() => { appState.metrics.wiki.sourceStatus = 'fallback'; }),
+        fetchAppStoreRankings().catch(() => { appState.metrics.appRank.sourceStatus = 'fallback'; }),
+      ];
+
+      await Promise.allSettled(tasks);
+      // Now compute Kimchi Premium using Binance Daily dates
+      await fetchKimchiPremium(binanceDailyMap).catch(() => {
+        appState.metrics.kimp.sourceStatus = 'fallback';
+      });
+
+      appState.lastUpdated = new Date();
+      // Deep copy snapshot for instant return from simulation modes
+      appState.liveSnapshot = JSON.parse(JSON.stringify({
+        market: appState.market,
+        metrics: appState.metrics,
+        bonus: appState.bonus,
+      }));
+
+      if (btnIcon) btnIcon.classList.remove('animate-spin');
+      if (btnIconMob) btnIconMob.classList.remove('animate-spin');
+      renderAll();
+
+      const liveCount = Object.values(appState.metrics).filter(m => m.sourceStatus === 'live').length;
+      if (!silent) {
+        if (liveCount === 7) {
+          showToast('7대 핵심 지표 실시간 데이터를 모두 최신화했습니다.', 'success');
+        } else {
+          showToast(`실시간 연동 ${liveCount}/7 완료 (일부 지표는 기준값 표시 · 수동 보정 가능)`, 'warn');
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * SCORING & CLASSIFICATION ENGINE (Aligned to User's Exact Thresholds)
+     * ============================================================================
+     * Each indicator returns:
+     * - heatScore: 0 (Extreme Fear) -> 50 (Neutral) -> 100 (Extreme Overheat)
+     * - state: 'fear' | 'cool' | 'neutral' | 'caution' | 'overheat'
+     * - badgeText: Korean label
+     * - pinPercent: 0..100 position on that card's custom visual spectrum bar
+     * - interpretation: Plain-Korean current status & distance to trigger
+     */
+
+    function evaluateAllIndicators() {
+      const m = appState.metrics;
+
+      // 1. Fear & Greed (Overheat >= 80, Opportunity/Fear <= 10)
+      const fngVal = m.fng.now;
+      let fngState = 'neutral', fngBadge = '중립 구간', fngInterp = '';
+      if (fngVal <= 10) {
+        fngState = 'fear'; fngBadge = '기회 (극공포)';
+        fngInterp = `역사적 투매 구간(≤10)에 진입했습니다. 분할 매수 기회를 적극 검토할 시점입니다.`;
+      } else if (fngVal <= 25) {
+        fngState = 'cool'; fngBadge = '공포 구간';
+        fngInterp = `투자심리가 크게 위축된 공포 구간입니다. 기회 기준(10)까지 ${fngVal - 10}pt 남았습니다.`;
+      } else if (fngVal >= 80) {
+        fngState = 'overheat'; fngBadge = '과열 경고';
+        fngInterp = `극단적 탐욕(≥80) 과열 시그널 발동! 신규 추격 매수를 자제하고 분할 익절을 고려하세요.`;
+      } else if (fngVal >= 65) {
+        fngState = 'caution'; fngBadge = '탐욕 주의';
+        fngInterp = `낙관론이 우세합니다. 과열 기준(80)까지 +${80 - fngVal}pt 여유가 있습니다.`;
+      } else {
+        fngInterp = `심리가 균형 잡힌 중립 상태입니다. 과열(80)까지 +${80 - fngVal}pt, 기회(10)까지 -${fngVal - 10}pt 거리입니다.`;
+      }
+      const fngScore = clamp(fngVal, 0, 100);
+
+      // 2. Total Market Cap Weekly RSI (Overheat >= 85/90, Fear <= 40/30)
+      const rsiVal = m.weeklyRsi.value;
+      let rsiState = 'neutral', rsiBadge = '중립 추세', rsiInterp = '';
+      if (rsiVal <= 30) {
+        rsiState = 'fear'; rsiBadge = '극공포 (과매도)';
+        rsiInterp = `주봉 RSI가 30 이하 극단적 과매도 바닥권에 도달했습니다. 장기 저점 분할매수 영역입니다.`;
+      } else if (rsiVal <= 40) {
+        rsiState = 'fear'; rsiBadge = '공포 구간';
+        rsiInterp = `주봉 RSI 40 이하 공포 영역입니다. 추가 하락 시 30 이하 극공포 구간 진입을 주시하세요.`;
+      } else if (rsiVal >= 90) {
+        rsiState = 'overheat'; rsiBadge = '극과열 경고';
+        rsiInterp = `주봉 RSI 90 이상! 사이클 정점에서만 관측되는 극단적 과열 상태입니다.`;
+      } else if (rsiVal >= 85) {
+        rsiState = 'overheat'; rsiBadge = '과열 경고';
+        rsiInterp = `주봉 RSI 85 이상 과열 구간 진입! 추세 탄력이 정점에 근접하고 있습니다.`;
+      } else if (rsiVal >= 72) {
+        rsiState = 'caution'; rsiBadge = '과열 접근';
+        rsiInterp = `강세장 가속 구간입니다. 과열 기준(85)까지 +${(85 - rsiVal).toFixed(1)}pt 남았습니다.`;
+      } else {
+        rsiInterp = `건강한 주봉 모멘텀 구간입니다. 과열(85)까지 +${(85 - rsiVal).toFixed(1)}pt, 공포(40)까지 -${(rsiVal - 40).toFixed(1)}pt 여유가 있습니다.`;
+      }
+      // Map RSI 20..95 -> 0..100 heat score
+      const rsiScore = clamp(((rsiVal - 25) / (90 - 25)) * 100, 0, 100);
+      const rsiPin = clamp(((rsiVal - 20) / (100 - 20)) * 100, 0, 100);
+
+      // 3. Kimchi Premium 7D Avg (Overheat >= 6/8% AND F&G 7D Avg >= 50)
+      const kimpVal = m.kimp.avg7d;
+      const fng7d = m.fng.avg7d;
+      const fngFilterPass = fng7d >= 50;
+      let kimpState = 'neutral', kimpBadge = '안정 구간', kimpInterp = '';
+      if (kimpVal <= -1.0) {
+        kimpState = 'fear'; kimpBadge = '역프 (국내 공포)';
+        kimpInterp = `국내 투자심리가 해외보다 크게 얼어붙은 역프리미엄(${kimpVal.toFixed(2)}%) 구간입니다.`;
+      } else if (kimpVal >= 8.0 && fngFilterPass) {
+        kimpState = 'overheat'; kimpBadge = '극심한 과열';
+        kimpInterp = `김프 7일 평균 8%↑ 및 공포탐욕 7일 평균 50↑ 동시 충족! 한국 리테일 과열 경보가 강하게 울리고 있습니다.`;
+      } else if (kimpVal >= 6.0 && fngFilterPass) {
+        kimpState = 'overheat'; kimpBadge = '과열 경고';
+        kimpInterp = `김프 6%↑ + F&G 7일평균(${fng7d}) 50↑ 과열 조건 충족! 단기 급락 변동성에 대비하세요.`;
+      } else if (kimpVal >= 6.0 && !fngFilterPass) {
+        kimpState = 'caution'; kimpBadge = '환율/수급 괴리';
+        kimpInterp = `김프는 ${kimpVal.toFixed(2)}%로 높으나 글로벌 공포탐욕 7일평균(${fng7d})이 50 미만이라 순수 불장 과열보다는 하락장 반발/환율 괴리 성격입니다.`;
+      } else if (kimpVal >= 3.5) {
+        kimpState = 'caution'; kimpBadge = '열기 유입';
+        kimpInterp = `국내 매수세가 다소 붙고 있습니다. 과열 기준(6%)까지 +${(6 - kimpVal).toFixed(2)}%p 남았습니다.`;
+      } else {
+        kimpInterp = `국내외 가격 괴리가 안정적입니다. 과열 기준(6% + F&G 50↑)까지 여유가 충분합니다.`;
+      }
+      // Heat score: -3% -> 0, 0% -> 30, 6% -> 82 (if fngFilterPass else capped at 65), 10% -> 100
+      let kimpScore = clamp(((kimpVal + 3) / 12) * 100, 0, 100);
+      if (!fngFilterPass && kimpScore > 65) kimpScore = 65;
+      const kimpPin = clamp(((kimpVal + 3) / (11 - (-3))) * 100, 0, 100);
+
+      // 4. Mayer Multiple (BTC / 200D SMA, Overheat >= 2.4, Opportunity <= 0.8)
+      const mayerVal = m.mayer.value;
+      let mayerState = 'neutral', mayerBadge = '정상 범위', mayerInterp = '';
+      if (mayerVal <= 0.8) {
+        mayerState = 'fear'; mayerBadge = '저평가 (기회)';
+        mayerInterp = `200일 이동평균선 대비 크게 하회(≤0.8x)한 역사적 저평가 바닥 영역입니다.`;
+      } else if (mayerVal <= 1.0) {
+        mayerState = 'cool'; mayerBadge = '장기이평 하단';
+        mayerInterp = `BTC가 200일선($${m.mayer.sma200.toLocaleString()}) 부근 또는 하단에 머물러 가격 부담이 낮습니다.`;
+      } else if (mayerVal >= 2.4) {
+        mayerState = 'overheat'; mayerBadge = '과열 경고';
+        mayerInterp = `메이어 배수 2.4x 이상! 역사적으로 전체 기간 중 상위 5% 이내에만 등장한 명백한 과열 구간입니다.`;
+      } else if (mayerVal >= 1.9) {
+        mayerState = 'caution'; mayerBadge = '밸류 부담';
+        mayerInterp = `200일선 대비 이격이 커졌습니다. 과열 기준(2.4x)까지 +${(2.4 - mayerVal).toFixed(2)}x 남았습니다.`;
+      } else {
+        mayerInterp = `200일선($${m.mayer.sma200.toLocaleString()}) 대비 건강한 상승 범위입니다. 과열(2.4x)까지 +${(2.4 - mayerVal).toFixed(2)}x 여유가 있습니다.`;
+      }
+      const mayerScore = clamp(((mayerVal - 0.6) / (2.5 - 0.6)) * 100, 0, 100);
+      const mayerPin = clamp(((mayerVal - 0.5) / (2.8 - 0.5)) * 100, 0, 100);
+
+      // 5. Funding Rate 7D Avg (Overheat >= 0.03%, Fear <= 0.00%)
+      const fundVal = m.funding.avg7d;
+      let fundState = 'neutral', fundBadge = '중립 레버리지', fundInterp = '';
+      if (fundVal <= -0.005) {
+        fundState = 'fear'; fundBadge = '음수 펀딩 (공포)';
+        fundInterp = `7일 평균 펀딩비가 음수(${fundVal.toFixed(4)}%)로 숏 포지션이 과밀합니다. 반등 시 숏스퀴즈 기회 구간입니다.`;
+      } else if (fundVal <= 0.004) {
+        fundState = 'cool'; fundBadge = '레버리지 해소';
+        fundInterp = `선물 롱 과열이 완전히 해소된 차분한 수급 상태입니다.`;
+      } else if (fundVal >= 0.03) {
+        fundState = 'overheat'; fundBadge = '과열 경고';
+        fundInterp = `7일 평균 펀딩비 0.03%↑(연환산 ${m.funding.annualized}%)! 롱 레버리지 과열로 연쇄 청산 급락 위험이 높습니다.`;
+      } else if (fundVal >= 0.02) {
+        fundState = 'caution'; fundBadge = '롱 쏠림 주의';
+        fundInterp = `선물 롱 포지션 비용이 상승 중입니다. 과열 기준(0.03%)까지 +${(0.03 - fundVal).toFixed(4)}%p 남았습니다.`;
+      } else {
+        fundInterp = `기준치(0.01%) 부근의 건강한 파생상품 수급입니다. 과열 기준(0.03%)까지 여유가 있습니다.`;
+      }
+      const fundScore = clamp(((fundVal + 0.015) / (0.045 - (-0.015))) * 100, 0, 100);
+      const fundPin = clamp(((fundVal + 0.02) / (0.05 - (-0.02))) * 100, 0, 100);
+
+      // 6. Wikipedia Views Ratio (Recent 7D Mean / Prev 180D Median, Overheat >= 3.0x)
+      const wikiVal = m.wiki.ratio;
+      let wikiState = 'neutral', wikiBadge = '평상시 관심', wikiInterp = '';
+      if (wikiVal <= 0.75) {
+        wikiState = 'fear'; wikiBadge = '대중 무관심';
+        wikiInterp = `직전 6개월 중앙값 대비 검색 관심이 크게 식었습니다(≤0.75x). 전형적인 바닥·침체기 특성입니다.`;
+      } else if (wikiVal >= 3.0) {
+        wikiState = 'overheat'; wikiBadge = 'FOMO 과열';
+        wikiInterp = `최근 7일 위키 조회수가 직전 180일 중앙값의 ${wikiVal.toFixed(2)}배(≥3.0x)로 폭증했습니다! 신규 대중 관심 과열 신호입니다.`;
+      } else if (wikiVal >= 1.8) {
+        wikiState = 'caution'; wikiBadge = '관심 급증';
+        wikiInterp = `평소보다 대중 검색량이 빠르게 늘어나고 있습니다. 과열 기준(3.0x)까지 +${(3.0 - wikiVal).toFixed(2)}x 남았습니다.`;
+      } else {
+        wikiInterp = `직전 6개월 평소 수준(${m.wiki.prev180Median.toLocaleString()}회/일)과 비슷한 차분한 관심도입니다.`;
+      }
+      const wikiScore = clamp(((wikiVal - 0.5) / (3.2 - 0.5)) * 100, 0, 100);
+      const wikiPin = clamp(((wikiVal - 0.4) / (3.5 - 0.4)) * 100, 0, 100);
+
+      // 7. Exchange App Store Free Rankings (Apple App Store US/KR -> Top 10 = Overheat)
+      const ranks = [m.appRank.coinbase, m.appRank.upbit, m.appRank.bithumb].filter(r => r !== null && r > 0 && r <= 100);
+      const bestRank = ranks.length > 0 ? Math.min(...ranks) : 101;
+      const top10Count = ranks.filter(r => r <= 10).length;
+
+      let appRankState = 'neutral', appBadge = '차트 외 (안정)', appInterp = '', appScore = 25;
+      if (bestRank <= 10) {
+        appRankState = 'overheat';
+        appBadge = top10Count >= 2 ? '불장 정점 경보' : '과열 (Top 10)';
+        appInterp = `Apple App Store 전체 무료 ${bestRank}위 등 총 ${top10Count}개 앱이 10위 이내에 진입했습니다! 과거 불장 피크 시기와 동일한 대중 유입 경보입니다.`;
+        appScore = clamp(85 + (11 - bestRank) * 1.5, 85, 100);
+      } else if (bestRank <= 30) {
+        appRankState = 'caution'; appBadge = '신규 유입 증가';
+        appInterp = `최고 순위 ${bestRank}위로 일반 대중의 앱 설치가 빠르게 늘고 있습니다. 전체 무료 10위권 진입 시 과열 경보가 발동됩니다.`;
+        appScore = clamp(62 + ((30 - bestRank) / 20) * 20, 62, 82);
+      } else if (bestRank <= 100) {
+        appRankState = 'neutral'; appBadge = 'Top 100 내 안착';
+        appInterp = `최고 순위 ${bestRank}위로 완만한 관심이 유지되고 있으나 과열(10위 이내)과는 거리가 멉니다.`;
+        appScore = clamp(40 + ((100 - bestRank) / 70) * 20, 40, 60);
+      } else {
+        appRankState = 'cool'; appBadge = '100위 밖 (무관심)';
+        appInterp = `Apple App Store(미국·한국) 전체 무료 100위 안에 코인베이스·업비트·빗썸이 모두 없습니다. 대중 FOMO 과열 징후가 없는 상태입니다.`;
+        appScore = 22;
+      }
+      // Pin position: 101 (left=12%), 50 (50%), 10 (84%), 1 (98%)
+      const appPin = bestRank > 100 ? 12 : clamp(100 - (bestRank * 0.85), 15, 98);
+
+      const evaluated = {
+        fng: { score: fngScore, state: fngState, badge: fngBadge, pin: fngScore, interp: fngInterp },
+        weeklyRsi: { score: rsiScore, state: rsiState, badge: rsiBadge, pin: rsiPin, interp: rsiInterp },
+        kimp: { score: kimpScore, state: kimpState, badge: kimpBadge, pin: kimpPin, interp: kimpInterp, fngFilterPass },
+        mayer: { score: mayerScore, state: mayerState, badge: mayerBadge, pin: mayerPin, interp: mayerInterp },
+        funding: { score: fundScore, state: fundState, badge: fundBadge, pin: fundPin, interp: fundInterp },
+        wiki: { score: wikiScore, state: wikiState, badge: wikiBadge, pin: wikiPin, interp: wikiInterp },
+        appRank: { score: appScore, state: appRankState, badge: appBadge, pin: appPin, interp: appInterp, bestRank },
+      };
+
+      // Weighted Composite Score (0..100)
+      const weights = { fng: 0.16, weeklyRsi: 0.18, kimp: 0.13, mayer: 0.17, funding: 0.14, wiki: 0.10, appRank: 0.12 };
+      let totalScore = 0;
+      Object.keys(weights).forEach(k => { totalScore += evaluated[k].score * weights[k]; });
+      totalScore = Math.round(clamp(totalScore, 0, 100));
+
+      // 3-Axis Pillar Scores
+      const retailScore = Math.round((evaluated.fng.score * 0.4 + evaluated.wiki.score * 0.3 + evaluated.appRank.score * 0.3));
+      const valScore = Math.round((evaluated.weeklyRsi.score * 0.52 + evaluated.mayer.score * 0.48));
+      const levScore = Math.round((evaluated.kimp.score * 0.48 + evaluated.funding.score * 0.52));
+
+      // Trigger Counts
+      const list = Object.values(evaluated);
+      const fearCount = list.filter(x => x.state === 'fear').length;
+      const overheatCount = list.filter(x => x.state === 'overheat').length;
+      const neutralCount = 7 - fearCount - overheatCount;
+
+      return { evaluated, totalScore, pillars: { retail: retailScore, val: valScore, lev: levScore }, counts: { fear: fearCount, neutral: neutralCount, overheat: overheatCount } };
+    }
+
+    /**
+     * ============================================================================
+     * VISUAL RENDERERS (SVG Sparklines, Badges, Gauge, Cards, Playbook, Table)
+     * ============================================================================
+     */
+
+    function getStateStyle(state) {
+      const styles = {
+        fear: {
+          pill: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+          border: 'border-emerald-500/35 dark:border-emerald-500/35',
+          stroke: '#10B981',
+          dot: 'bg-emerald-500',
+        },
+        cool: {
+          pill: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/30',
+          border: 'border-slate-200/80 dark:border-slate-800',
+          stroke: '#06B6D4',
+          dot: 'bg-cyan-500',
+        },
+        neutral: {
+          pill: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+          border: 'border-slate-200/80 dark:border-slate-800',
+          stroke: '#6366F1',
+          dot: 'bg-indigo-500',
+        },
+        caution: {
+          pill: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+          border: 'border-amber-500/30 dark:border-amber-500/30',
+          stroke: '#F59E0B',
+          dot: 'bg-amber-500',
+        },
+        overheat: {
+          pill: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35',
+          border: 'border-rose-500/45 dark:border-rose-500/45 shadow-rose-500/5',
+          stroke: '#F43F5E',
+          dot: 'bg-rose-500',
+        }
+      };
+      return styles[state] || styles.neutral;
+    }
+
+    function getSourceBadgeHTML(status) {
+      if (status === 'live') {
+        return `<span class="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded-md"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>LIVE</span>`;
+      }
+      if (status === 'sim') {
+        return `<span class="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-purple-600 dark:text-purple-400 bg-purple-500/10 px-1.5 py-0.5 rounded-md">SIM</span>`;
+      }
+      if (status === 'manual') {
+        return `<span class="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-indigo-600 dark:text-indigo-400 bg-indigo-500/10 px-1.5 py-0.5 rounded-md">MANUAL</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-1.5 py-0.5 rounded-md">REF</span>`;
+    }
+
+    function createSparklineSVG(data, strokeColor = '#6366F1') {
+      if (!data || data.length < 2) return '';
+      const w = 110, h = 32, pad = 3;
+      const minV = Math.min(...data);
+      const maxV = Math.max(...data);
+      const range = maxV - minV || 1;
+      const pts = data.map((v, i) => {
+        const x = pad + (i / (data.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((v - minV) / range) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(' ');
+      const lastPt = pts.split(' ').pop().split(',');
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-24 h-8 overflow-visible shrink-0">
+          <polyline fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${pts}" opacity="0.85" />
+          <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="2.8" fill="${strokeColor}" />
+        </svg>
+      `;
+    }
+
+    function renderSpectrumBar(pinPct, leftLabel, midLabel, rightLabel) {
+      return `
+        <div class="mt-3.5">
+          <div class="relative h-2 rounded-full bg-gradient-to-r from-emerald-500 via-indigo-400/70 via-60% to-rose-500">
+            <div class="pin-transition absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white dark:bg-slate-950 border-[3px] border-slate-900 dark:border-white shadow-md" style="left: ${pinPct.toFixed(1)}%"></div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mt-1.5">
+            <span class="text-emerald-600 dark:text-emerald-400 font-medium">${leftLabel}</span>
+            <span>${midLabel}</span>
+            <span class="text-rose-600 dark:text-rose-400 font-medium">${rightLabel}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function getZoneMeta(score) {
+      if (score <= 20) return { title: '극단적 공포 · 적극 매수 기회', badge: 'EXTREME FEAR', color: 'text-emerald-500', glow: 'bg-emerald-500', pill: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30' };
+      if (score <= 39) return { title: '공포 · 침체 (저평가 축적 구간)', badge: 'FEAR / VALUE', color: 'text-cyan-500', glow: 'bg-cyan-500', pill: 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 border-cyan-500/30' };
+      if (score <= 60) return { title: '중립 · 건강한 균형 구간', badge: 'NEUTRAL ZONE', color: 'text-indigo-500', glow: 'bg-indigo-500', pill: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30' };
+      if (score <= 79) return { title: '탐욕 · 과열 경계 (추격 주의)', badge: 'GREED / CAUTION', color: 'text-amber-500', glow: 'bg-amber-500', pill: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30' };
+      return { title: '극단적 과열 · 분할 익절 경보', badge: 'OVERHEATED PEAK', color: 'text-rose-500', glow: 'bg-rose-500', pill: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/35' };
+    }
+
+    function updatePillarBar(prefix, score) {
+      const bar = document.getElementById(`pillar-${prefix}-bar`);
+      const num = document.getElementById(`pillar-${prefix}-score`);
+      const lbl = document.getElementById(`pillar-${prefix}-label`);
+      bar.style.width = `${clamp(score, 4, 100)}%`;
+      num.textContent = `${score}점`;
+
+      let colorClass = 'bg-indigo-500', text = '중립', lblClass = 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
+      if (score <= 28) { colorClass = 'bg-emerald-500'; text = '공포/침체'; lblClass = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'; }
+      else if (score <= 42) { colorClass = 'bg-cyan-500'; text = '안정/저열'; lblClass = 'bg-cyan-500/15 text-cyan-600 dark:text-cyan-400'; }
+      else if (score >= 78) { colorClass = 'bg-rose-500'; text = '과열 경고'; lblClass = 'bg-rose-500/15 text-rose-600 dark:text-rose-400'; }
+      else if (score >= 63) { colorClass = 'bg-amber-500'; text = '열기 주의'; lblClass = 'bg-amber-500/15 text-amber-600 dark:text-amber-400'; }
+
+      bar.className = `h-full rounded-full transition-all duration-700 ${colorClass}`;
+      lbl.textContent = text;
+      lbl.className = `text-[11px] font-semibold px-2 py-0.5 rounded-md ${lblClass}`;
+    }
+
+    function renderPlaybook(analysis) {
+      const { totalScore, pillars, counts, evaluated } = analysis;
+      const summaryEl = document.getElementById('playbook-summary');
+      const bulletsEl = document.getElementById('playbook-bullets');
+      const tagEl = document.getElementById('playbook-tag');
+
+      // Dynamically identify which specific indicators are currently hottest or coldest
+      const labelMap = {
+        fng: '공포·탐욕 지수',
+        weeklyRsi: '총시총 주봉 RSI',
+        kimp: '김치프리미엄',
+        mayer: '메이어 배수',
+        funding: 'BTC 펀딩비',
+        wiki: '위키 조회수',
+        appRank: '앱스토어 순위',
+      };
+      const overheatNames = Object.keys(evaluated).filter(k => evaluated[k].state === 'overheat').map(k => labelMap[k]);
+      const fearNames = Object.keys(evaluated).filter(k => evaluated[k].state === 'fear').map(k => labelMap[k]);
+      const hottestKey = Object.keys(evaluated).reduce((a, b) => (evaluated[a].score >= evaluated[b].score ? a : b));
+      const coldestKey = Object.keys(evaluated).reduce((a, b) => (evaluated[a].score <= evaluated[b].score ? a : b));
+
+      let summary = '';
+      let bullets = [];
+      let tag = 'NEUTRAL STRATEGY';
+
+      if (counts.overheat >= 4 || totalScore >= 80) {
+        tag = 'TAKE PROFIT ALERT';
+        summary = `현재 7개 핵심 시그널 중 ${counts.overheat}개(${overheatNames.join(', ')})에서 과열 경고가 동시 점등되었습니다. 밸류에이션(${pillars.val}점), 레버리지(${pillars.lev}점), 대중 FOMO(${pillars.retail}점)가 모두 정점권에 근접한 전형적 불장 말기 패턴입니다.`;
+        bullets = [
+          '보유 포지션의 단계적 분할 익절 및 현금(스테이블) 비중 확대',
+          '선물 고배율 롱 포지션 및 신규 추격 매수 전면 자제',
+          `현재 최고 과열 신호(${labelMap[hottestKey]} ${Math.round(evaluated[hottestKey].score)}점) 꺾임 여부 최우선 추적`,
+          '과열 시그널(펀딩비·김프) 급락 전환 시 추세 이탈 경계'
+        ];
+      } else if (counts.fear >= 3 || totalScore <= 25) {
+        tag = 'ACCUMULATION ZONE';
+        summary = `시장 전반에 극심한 공포와 무관심이 지배하고 있습니다(공포 시그널 ${counts.fear}개: ${fearNames.join(', ') || labelMap[coldestKey]}). 대중의 관심이 식고 레버리지가 해소된 상태는 역사적으로 손익비가 가장 뛰어난 분할 매수 구간입니다.`;
+        bullets = [
+          '현물 위주의 장기 분할 매수(DCA) 전략 가동',
+          '시총 상위 우량 자산(BTC 중심) 비중 우선 확보',
+          `가장 깊은 침체 지표(${labelMap[coldestKey]} ${Math.round(evaluated[coldestKey].score)}점)의 바닥 다지기 확인`,
+          '레버리지 청산 리스크를 피해 현물 중심으로 사이클 전환 대기'
+        ];
+      } else if (pillars.lev >= 68 && pillars.retail < 55) {
+        tag = 'LEVERAGE OVERHEAT';
+        summary = `흥미로운 괴리가 감지됩니다: 파생상품·국내 수급(${pillars.lev}점)은 빠르게 과열되고 있으나 대중 FOMO(${pillars.retail}점 — 앱순위·위키)는 아직 잠잠합니다. 사이클 최종 고점보다는 '단기 레버리지 털기(조정)' 가능성이 높은 구간입니다.`;
+        bullets = [
+          '단기 과열 해소(펀딩비 진정) 전까지 선물 레버리지 축소',
+          '현물 코어 물량은 사이클 최종 고점(앱 10위권·위키 3x)까지 유지 검토',
+          '급락 조정 발생 시 공포·펀딩비 음전 여부를 재진입 트리거로 활용',
+          `현재 가장 높은 열기 축인 ${labelMap[hottestKey]}의 과열 해소 속도 모니터링`
+        ];
+      } else if (totalScore >= 61) {
+        tag = 'LATE BULL CAUTION';
+        summary = `시장이 점차 뜨거워지고 있습니다(종합 ${totalScore}점). 아직 전면적인 버블 정점은 아니나, ${overheatNames.length ? `${overheatNames.join(', ')}에서 과열이 시작되었고 ` : ''}${labelMap[hottestKey]} 지표가 가장 빠르게 가열되고 있어 리스크 관리 비중을 높일 시점입니다.`;
+        bullets = [
+          '신규 진입 시 분할 접근 및 명확한 손절/익절 라인 사전 설정',
+          '앱스토어 무료 순위 10위권 진입 및 위키 조회수 3배 급증 여부 집중 관찰',
+          '메이어 배수 2.4x, 주봉 RSI 85 도달 시 1차 기계적 익절 준비',
+          `상대적으로 차분한 ${labelMap[coldestKey]}(${Math.round(evaluated[coldestKey].score)}점)까지 동반 과열되는지 추적`
+        ];
+      } else {
+        tag = 'BALANCED / TREND';
+        summary = `현재 시장은 극단적 공포도, 버블 과열도 아닌 균형 구간(종합 ${totalScore}점)에 위치합니다. 과열 경고 ${counts.overheat}개, 공포 기회 ${counts.fear}개이며, 현재 상대적으로 가장 뜨거운 지표는 ${labelMap[hottestKey]}(${Math.round(evaluated[hottestKey].score)}점), 가장 차분한 지표는 ${labelMap[coldestKey]}(${Math.round(evaluated[coldestKey].score)}점)입니다.`;
+        bullets = [
+          '기존 투자 계획에 맞춘 안정적 보유 및 추세 추종 전략 유지',
+          '공포탐욕 10 이하 또는 80 이상 도달 전까지 성급한 올인/전량매도 지양',
+          `3축 중 현재 가장 높은 축(${pillars.val >= pillars.lev && pillars.val >= pillars.retail ? '밸류에이션' : pillars.lev >= pillars.retail ? '레버리지·수급' : '투자심리·FOMO'})의 가열 여부 체크`,
+          '주 1~2회 대시보드 점검으로 주요 임계치 근접 여부 확인'
+        ];
+      }
+
+      tagEl.textContent = tag;
+      summaryEl.textContent = summary;
+      bulletsEl.innerHTML = bullets.map(b => `
+        <div class="flex items-start gap-2">
+          <span class="mt-1 w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0"></span>
+          <span>${b}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderCoreCards(analysis) {
+      const m = appState.metrics;
+      const ev = analysis.evaluated;
+      const grid = document.getElementById('core-cards-grid');
+
+      const cardsData = [
+        {
+          id: 'fng',
+          pillar: '1축 · 투자심리',
+          title: '공포·탐욕 지수',
+          subtitle: 'Fear & Greed Index',
+          mainVal: `${m.fng.now}`,
+          mainUnit: '/ 100',
+          subMetrics: [
+            { label: '7일 평균', value: `${m.fng.avg7d}pt` },
+            { label: '분류', value: m.fng.classification },
+          ],
+          criteria: '기회 ≤ 10 · 과열 ≥ 80',
+          spectrum: { left: '기회 ≤10', mid: '중립 50', right: '과열 ≥80' },
+          history: m.fng.history,
+          evalObj: ev.fng,
+          sourceStatus: m.fng.sourceStatus,
+          sourceName: m.fng.sourceName,
+        },
+        {
+          id: 'weeklyRsi',
+          pillar: '2축 · 밸류에이션',
+          title: '총시총 주봉 RSI (14)',
+          subtitle: 'Total Market Cap Weekly RSI',
+          mainVal: `${m.weeklyRsi.value.toFixed(1)}`,
+          mainUnit: 'RSI',
+          subMetrics: [
+            { label: 'BTC 단독 주봉 RSI', value: `${m.weeklyRsi.btcRsi.toFixed(1)}` },
+            { label: '산출 방식', value: '시총 상위5 가중합' },
+          ],
+          criteria: '공포 ≤ 40(30) · 과열 ≥ 85(90)',
+          spectrum: { left: '공포 30~40', mid: '중립 55', right: '과열 85~90' },
+          history: m.weeklyRsi.history,
+          evalObj: ev.weeklyRsi,
+          sourceStatus: m.weeklyRsi.sourceStatus,
+          sourceName: m.weeklyRsi.sourceName,
+        },
+        {
+          id: 'kimp',
+          pillar: '3축 · 수급 쏠림',
+          title: '김치프리미엄 7일 평균',
+          subtitle: 'Kimchi Premium 7D + F&G 필터',
+          mainVal: `${m.kimp.avg7d >= 0 ? '+' : ''}${m.kimp.avg7d.toFixed(2)}%`,
+          mainUnit: '7D Avg',
+          subMetrics: [
+            { label: '금일 김프', value: `${m.kimp.today >= 0 ? '+' : ''}${m.kimp.today.toFixed(2)}%` },
+            {
+              label: 'F&G 7D ≥ 50 조건',
+              value: ev.kimp.fngFilterPass ? `충족 (${m.fng.avg7d})` : `미충족 (${m.fng.avg7d})`,
+              highlight: ev.kimp.fngFilterPass ? 'text-amber-500' : 'text-slate-400'
+            },
+          ],
+          criteria: '과열 ≥ 6~8% (단, F&G 7D ≥ 50)',
+          spectrum: { left: '역프 -1%', mid: '안정 1~3%', right: '과열 6~8%+' },
+          history: m.kimp.history,
+          evalObj: ev.kimp,
+          sourceStatus: m.kimp.sourceStatus,
+          sourceName: m.kimp.sourceName,
+        },
+        {
+          id: 'mayer',
+          pillar: '2축 · 밸류에이션',
+          title: '메이어 배수',
+          subtitle: 'BTC 현재가 ÷ 200일 이동평균선',
+          mainVal: `${m.mayer.value.toFixed(2)}x`,
+          mainUnit: '',
+          subMetrics: [
+            { label: 'BTC 200D SMA', value: `$${m.mayer.sma200.toLocaleString()}` },
+            { label: '과열(2.4x) 환산가', value: `$${Math.round(m.mayer.sma200 * 2.4).toLocaleString()}` },
+          ],
+          criteria: '저평가 ≤ 0.8x · 과열 ≥ 2.4x',
+          spectrum: { left: '기회 ≤0.8x', mid: '평균 1.3x', right: '과열 ≥2.4x' },
+          history: m.mayer.history,
+          evalObj: ev.mayer,
+          sourceStatus: m.mayer.sourceStatus,
+          sourceName: m.mayer.sourceName,
+        },
+        {
+          id: 'funding',
+          pillar: '3축 · 레버리지',
+          title: 'BTC 펀딩비 7일 평균',
+          subtitle: 'Perpetual Funding Rate (8h 기준)',
+          mainVal: `${m.funding.avg7d >= 0 ? '+' : ''}${m.funding.avg7d.toFixed(4)}%`,
+          mainUnit: '',
+          subMetrics: [
+            { label: '직전 정산', value: `${m.funding.latest >= 0 ? '+' : ''}${m.funding.latest.toFixed(4)}%` },
+            { label: '연환산 비용', value: `${m.funding.annualized >= 0 ? '+' : ''}${m.funding.annualized}%` },
+          ],
+          criteria: '공포 ≤ 0.00% · 과열 ≥ 0.03%',
+          spectrum: { left: '음수 ≤0%', mid: '기준 0.01%', right: '과열 ≥0.03%' },
+          history: m.funding.history,
+          evalObj: ev.funding,
+          sourceStatus: m.funding.sourceStatus,
+          sourceName: m.funding.sourceName,
+        },
+        {
+          id: 'wiki',
+          pillar: '1축 · 대중 FOMO',
+          title: '위키 조회수 배수',
+          subtitle: '최근 7일 평균 ÷ 직전 180일 중앙값',
+          mainVal: `${m.wiki.ratio.toFixed(2)}x`,
+          mainUnit: '',
+          subMetrics: [
+            { label: '최근 7일 일평균', value: `${m.wiki.recent7Avg.toLocaleString()}회` },
+            { label: '직전 180일 중앙값', value: `${m.wiki.prev180Median.toLocaleString()}회` },
+          ],
+          criteria: '침체 ≤ 0.75x · 과열 ≥ 3.0x',
+          spectrum: { left: '무관심 0.7x', mid: '평소 1.0x', right: '과열 ≥3.0x' },
+          history: m.wiki.history,
+          evalObj: ev.wiki,
+          sourceStatus: m.wiki.sourceStatus,
+          sourceName: m.wiki.sourceName,
+        },
+        {
+          id: 'appRank',
+          pillar: '1축 · 대중 FOMO',
+          title: '거래소 앱 무료 순위 (Apple App Store)',
+          subtitle: '미국(코인베이스) · 한국(업비트 · 빗썸) 전체 무료 Top 100',
+          mainVal: ev.appRank.bestRank <= 100 ? `최고 #${ev.appRank.bestRank}` : '100위 밖',
+          mainUnit: ev.appRank.bestRank <= 100 ? '위' : '',
+          customBody: true,
+          criteria: '과열: 전체 무료 10위 이내 진입',
+          spectrum: { left: '100위 밖', mid: 'Top 50', right: '과열 Top 10' },
+          history: null,
+          evalObj: ev.appRank,
+          sourceStatus: m.appRank.sourceStatus,
+          sourceName: m.appRank.sourceName,
+        },
+      ];
+
+      // Filter logic
+      const filtered = cardsData.filter(c => {
+        if (appState.filter === 'overheat') return c.evalObj.state === 'overheat' || c.evalObj.state === 'caution';
+        if (appState.filter === 'fear') return c.evalObj.state === 'fear' || c.evalObj.state === 'cool';
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-12 text-center rounded-3xl bg-white dark:bg-panel border border-dashed border-slate-300 dark:border-slate-700 text-slate-400 text-sm">
+            선택한 조건에 해당하는 시그널 카드가 현재 없습니다.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(c => {
+        const st = getStateStyle(c.evalObj.state);
+        const rankBadge = (name, flag, rank) => {
+          const isHot = rank !== null && rank <= 10;
+          const isWarm = rank !== null && rank > 10 && rank <= 30;
+          const cls = isHot
+            ? 'bg-rose-500/15 border-rose-500/40 text-rose-600 dark:text-rose-400'
+            : isWarm
+              ? 'bg-amber-500/15 border-amber-500/35 text-amber-600 dark:text-amber-400'
+              : 'bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-700/60 text-slate-700 dark:text-slate-300';
+          return `
+            <div class="rounded-xl border px-3 py-2.5 text-center min-w-0 ${cls}">
+              <div class="text-[11px] opacity-80 font-medium truncate">${flag} ${name}</div>
+              <div class="font-mono font-bold text-sm sm:text-base mt-0.5 tabular-nums">${rank ? `#${rank}위` : '100위+'}</div>
+            </div>
+          `;
+        };
+
+        const renderStorePanel = () => `
+          <div class="rounded-2xl bg-slate-50 dark:bg-slate-900/55 border border-slate-200/80 dark:border-slate-800 p-3 sm:p-3.5 mt-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="inline-flex items-center justify-center w-5 h-5 rounded-md bg-slate-900 dark:bg-white text-white dark:text-slate-900 shrink-0">
+                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="currentColor"><path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.96 6.32c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.09-.52 2.72-1.3z"/></svg>
+                </span>
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">Apple App Store 실시간 무료 차트</span>
+              </div>
+              <div class="flex items-center gap-2.5 text-[11px] shrink-0">
+                <a href="https://apps.apple.com/us/charts/iphone/top-free-apps/36" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-indigo-500 underline underline-offset-2">미국 차트</a>
+                <a href="https://apps.apple.com/kr/charts/iphone/top-free-apps/36" target="_blank" rel="noopener noreferrer" class="text-slate-400 hover:text-indigo-500 underline underline-offset-2">한국 차트</a>
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-2 sm:gap-3">
+              ${rankBadge('코인베이스 (US)', '🇺🇸', m.appRank.coinbase)}
+              ${rankBadge('업비트 (KR)', '🇰🇷', m.appRank.upbit)}
+              ${rankBadge('빗썸 (KR)', '🇰🇷', m.appRank.bithumb)}
+            </div>
+          </div>
+        `;
+
+        const bodyDetails = c.customBody
+          ? renderStorePanel()
+          : `<div class="grid grid-cols-2 gap-2 mt-3">
+              ${c.subMetrics.map(sm => `
+                <div class="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-800 px-3 py-2 min-w-0">
+                  <div class="text-[10px] text-slate-400 truncate">${sm.label}</div>
+                  <div class="font-mono font-bold text-xs mt-0.5 tabular-nums truncate ${sm.highlight || 'text-slate-800 dark:text-slate-200'}">${sm.value}</div>
+                </div>
+              `).join('')}
+             </div>`;
+
+        return `
+          <article class="rounded-3xl bg-white dark:bg-panel border ${st.border} p-4 sm:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all duration-200 min-w-0 ${c.id === 'appRank' ? 'md:col-span-2 xl:col-span-3' : ''}">
+            <div>
+              <!-- Card Top Header -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">${c.pillar}</span>
+                    ${getSourceBadgeHTML(c.sourceStatus)}
+                  </div>
+                  <h3 class="text-sm sm:text-base font-bold mt-1 text-slate-900 dark:text-white">${c.title}</h3>
+                  <p class="text-[11px] text-slate-400">${c.subtitle}</p>
+                </div>
+                <span class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${st.pill}">
+                  ${c.evalObj.badge}
+                </span>
+              </div>
+
+              <!-- Big Value + Sparkline -->
+              <div class="flex items-end justify-between gap-3 mt-3.5 sm:mt-4">
+                <div class="flex items-baseline gap-1.5 min-w-0">
+                  <span class="text-2xl sm:text-3xl font-extrabold font-mono tracking-tight tabular-nums text-slate-900 dark:text-white">${c.mainVal}</span>
+                  ${c.mainUnit ? `<span class="text-xs font-semibold text-slate-400 truncate">${c.mainUnit}</span>` : ''}
+                </div>
+                ${c.history ? createSparklineSVG(c.history, st.stroke) : ''}
+              </div>
+
+              <!-- Sub Metrics or Apple App Store Panel -->
+              ${bodyDetails}
+
+              <!-- Individual Spectrum Bar -->
+              ${renderSpectrumBar(c.evalObj.pin, c.spectrum.left, c.spectrum.mid, c.spectrum.right)}
+            </div>
+
+            <!-- Plain-Korean Contextual Interpretation -->
+            <div class="mt-4 pt-3.5 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+              <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${c.evalObj.interp}</p>
+              <div class="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-400 pt-1">
+                <span>기준: ${c.criteria}</span>
+                <span class="truncate max-w-[200px]" title="${c.sourceName}">${c.sourceName}</span>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderBonusCards() {
+      const b = appState.bonus;
+      const grid = document.getElementById('bonus-cards-grid');
+
+      // 1. 200-Week SMA Ratio
+      const w200 = b.sma200w;
+      const w200Badge = w200.ratio <= 1.05
+        ? { text: '역사적 대바닥', cls: 'bg-emerald-500/15 text-emerald-500' }
+        : w200.ratio >= 3.2
+          ? { text: '장기 고점권', cls: 'bg-rose-500/15 text-rose-500' }
+          : { text: '정상 상승권', cls: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300' };
+
+      // 2. BTC Dominance
+      const dom = b.btcDom;
+      const domBadge = dom.value <= 44
+        ? { text: '알트 광풍 주의', cls: 'bg-rose-500/15 text-rose-500' }
+        : dom.value >= 60
+          ? { text: 'BTC 독주 (안전선호)', cls: 'bg-cyan-500/15 text-cyan-500' }
+          : { text: '순환매 구간', cls: 'bg-indigo-500/15 text-indigo-500' };
+
+      // 3. Pi Cycle Top Proximity
+      const pi = b.piCycle;
+      const piBadge = pi.proximityPct >= 98
+        ? { text: '데드크로스 임박(과열)', cls: 'bg-rose-500/15 text-rose-500' }
+        : pi.proximityPct >= 88
+          ? { text: '상승 가속 접근', cls: 'bg-amber-500/15 text-amber-500' }
+          : { text: '여유 구간', cls: 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300' };
+
+      grid.innerHTML = `
+        <div class="rounded-2xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">200주 이동평균 배수</span>
+                ${getSourceBadgeHTML(w200.sourceStatus)}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">BTC ÷ 200W SMA ($${w200.smaPrice.toLocaleString()})</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${w200Badge.cls}">${w200Badge.text}</span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between">
+            <span class="text-2xl font-extrabold font-mono tabular-nums">${w200.ratio.toFixed(2)}x</span>
+            <span class="text-[11px] text-slate-400">바닥 ≤ 1.0x · 고점 ≥ 3.2x</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">역대 크립토 하락장의 최종 지지선 역할을 해온 200주선 대비 현재 이격도입니다.</p>
+        </div>
+
+        <div class="rounded-2xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">BTC 도미넌스 (알트 버블 감지)</span>
+                ${getSourceBadgeHTML(dom.sourceStatus)}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">ETH 도미넌스: ${dom.ethDom.toFixed(1)}%</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${domBadge.cls}">${domBadge.text}</span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between">
+            <span class="text-2xl font-extrabold font-mono tabular-nums">${dom.value.toFixed(1)}%</span>
+            <span class="text-[11px] text-slate-400">말기 알트장 ≤ 44%</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">불장 막바지에는 BTC 도미넌스가 급락하며 알트코인으로 투기 자금이 과도하게 쏠립니다.</p>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-1 rounded-2xl bg-white dark:bg-panel border border-slate-200/80 dark:border-slate-800 p-4 flex flex-col justify-between">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">파이 사이클 고점 근접도</span>
+                ${getSourceBadgeHTML(pi.sourceStatus)}
+              </div>
+              <p class="text-[11px] text-slate-400 mt-0.5">111DMA($${pi.sma111.toLocaleString()}) ÷ 350DMA×2($${pi.sma350x2.toLocaleString()})</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${piBadge.cls}">${piBadge.text}</span>
+          </div>
+          <div class="mt-3 flex items-baseline justify-between">
+            <span class="text-2xl font-extrabold font-mono tabular-nums">${pi.proximityPct.toFixed(1)}%</span>
+            <span class="text-[11px] text-slate-400">고점 교차 ≥ 100%</span>
+          </div>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">111일선이 350일선×2를 상향 돌파(100% 도달)할 때 과거 사이클 정점이 형성되었습니다.</p>
+        </div>
+      `;
+    }
+
+    function renderSummaryTable(analysis) {
+      const m = appState.metrics;
+      const ev = analysis.evaluated;
+      const tbody = document.getElementById('summary-table-body');
+      const mobileList = document.getElementById('summary-mobile-list');
+
+      const fmtRank = (r) => r ? `#${r}` : '100+';
+      const appSummaryText = `CB ${fmtRank(m.appRank.coinbase)} · 업비트 ${fmtRank(m.appRank.upbit)} · 빗썸 ${fmtRank(m.appRank.bithumb)}`;
+
+      const rows = [
+        { name: '공포·탐욕 지수', val: `${m.fng.now} (7D평균 ${m.fng.avg7d})`, fear: '≤ 10', heat: '≥ 80', ev: ev.fng, src: m.fng.sourceName },
+        { name: '총시총 주봉 RSI(14)', val: `${m.weeklyRsi.value.toFixed(1)}`, fear: '≤ 40 / 30', heat: '≥ 85 / 90', ev: ev.weeklyRsi, src: m.weeklyRsi.sourceName },
+        { name: '김치프리미엄 7일 평균', val: `${m.kimp.avg7d >= 0 ? '+' : ''}${m.kimp.avg7d.toFixed(2)}%`, fear: '≤ -1% (역프)', heat: '≥ 6~8% (F&G 7D≥50)', ev: ev.kimp, src: m.kimp.sourceName },
+        { name: '메이어 배수 (BTC/200D)', val: `${m.mayer.value.toFixed(2)}x`, fear: '≤ 0.8x', heat: '≥ 2.4x', ev: ev.mayer, src: m.mayer.sourceName },
+        { name: 'BTC 펀딩비 7일 평균', val: `${m.funding.avg7d >= 0 ? '+' : ''}${m.funding.avg7d.toFixed(4)}%`, fear: '≤ 0.00%', heat: '≥ 0.03%', ev: ev.funding, src: m.funding.sourceName },
+        { name: '위키 조회수 배수', val: `${m.wiki.ratio.toFixed(2)}x`, fear: '≤ 0.75x', heat: '≥ 3.0x', ev: ev.wiki, src: m.wiki.sourceName },
+        { name: '거래소 앱 무료 순위', val: appSummaryText, fear: '전부 100위 밖', heat: '10위 이내 진입', ev: ev.appRank, src: m.appRank.sourceName },
+      ];
+
+      // Desktop & Tablet Table Rows
+      tbody.innerHTML = rows.map(r => {
+        const st = getStateStyle(r.ev.state);
+        return `
+          <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
+            <td class="py-3 px-5 font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">${r.name}</td>
+            <td class="py-3 px-4 font-mono font-bold tabular-nums text-slate-900 dark:text-white">${r.val}</td>
+            <td class="py-3 px-4 font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">${r.fear}</td>
+            <td class="py-3 px-4 font-mono text-rose-600 dark:text-rose-400 whitespace-nowrap">${r.heat}</td>
+            <td class="py-3 px-4 whitespace-nowrap">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.pill}">${r.ev.badge}</span>
+            </td>
+            <td class="py-3 px-5 text-slate-400">${r.src}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Mobile Native Stacked List (Zero horizontal scroll on iPhone/Android phones)
+      if (mobileList) {
+        mobileList.innerHTML = rows.map(r => {
+          const st = getStateStyle(r.ev.state);
+          return `
+            <div class="p-4 space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-slate-800 dark:text-slate-100">${r.name}</span>
+                <span class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${st.pill}">${r.ev.badge}</span>
+              </div>
+              <div class="font-mono font-bold text-sm text-slate-900 dark:text-white break-words">${r.val}</div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+                <span class="text-emerald-600 dark:text-emerald-400">공포: <span class="font-mono">${r.fear}</span></span>
+                <span class="text-rose-600 dark:text-rose-400">과열: <span class="font-mono">${r.heat}</span></span>
+              </div>
+              <div class="text-[10px] text-slate-400">${r.src}</div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function renderAll() {
+      const analysis = evaluateAllIndicators();
+
+      // Update Ticker Bar
+      document.getElementById('ticker-btc').textContent = `$${Math.round(appState.market.btcUsd).toLocaleString()}`;
+      document.getElementById('ticker-upbit').textContent = `₩${Math.round(appState.market.upbitKrw).toLocaleString()}`;
+      document.getElementById('ticker-fx').textContent = `₩${Math.round(appState.market.usdKrw).toLocaleString()}`;
+      document.getElementById('ticker-mcap').textContent = `$${(appState.market.totalMcap / 1e12).toFixed(2)}T`;
+
+      const liveCount = Object.values(appState.metrics).filter(m => m.sourceStatus === 'live').length;
+      const modeBadge = document.getElementById('mode-badge');
+      const apiCountEl = document.getElementById('live-api-count');
+
+      if (appState.scenario === 'live') {
+        modeBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25';
+        modeBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse-soft"></span>LIVE`;
+        apiCountEl.textContent = `실시간 API 연동 ${liveCount}/7`;
+      } else if (appState.scenario === 'manual') {
+        modeBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-500/25';
+        modeBadge.textContent = 'MANUAL OVERRIDE';
+        apiCountEl.textContent = '사용자 수동 보정 모드';
+      } else {
+        modeBadge.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-500/15 text-purple-600 dark:text-purple-400 border border-purple-500/25';
+        modeBadge.textContent = 'SIMULATION';
+        apiCountEl.textContent = SCENARIOS[appState.scenario]?.label || '시뮬레이션';
+      }
+
+      if (appState.lastUpdated) {
+        document.getElementById('last-updated').textContent = `업데이트: ${appState.lastUpdated.toLocaleTimeString('ko-KR')}`;
+      }
+
+      // Update Hero Gauge
+      const score = analysis.totalScore;
+      const zone = getZoneMeta(score);
+      const deg = -90 + (score / 100) * 180;
+      document.getElementById('gauge-needle').style.transform = `rotate(${deg.toFixed(1)}deg)`;
+      document.getElementById('overall-score').textContent = score;
+      document.getElementById('overall-score').className = `text-4xl sm:text-5xl font-extrabold font-mono tracking-tight tabular-nums ${zone.color}`;
+      document.getElementById('overall-subtitle').textContent = zone.title;
+      const zonePill = document.getElementById('overall-zone-pill');
+      zonePill.textContent = zone.badge;
+      zonePill.className = `px-3 py-1 rounded-full text-xs font-bold border ${zone.pill}`;
+      document.getElementById('hero-glow').className = `absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl opacity-15 pointer-events-none transition-colors duration-700 ${zone.glow}`;
+
+      // Trigger Counters
+      document.getElementById('count-fear').textContent = analysis.counts.fear;
+      document.getElementById('count-neutral').textContent = analysis.counts.neutral;
+      document.getElementById('count-overheat').textContent = analysis.counts.overheat;
+
+      // 3-Axis Pillars
+      updatePillarBar('retail', analysis.pillars.retail);
+      updatePillarBar('val', analysis.pillars.val);
+      updatePillarBar('lev', analysis.pillars.lev);
+
+      // Playbook, Cards, Bonus Cards, Table
+      renderPlaybook(analysis);
+      renderCoreCards(analysis);
+      renderBonusCards();
+      renderSummaryTable(analysis);
+    }
+
+    /**
+     * ============================================================================
+     * INTERACTION HANDLERS (Scenarios, Filters, Manual Modal, Copy, Theme)
+     * ============================================================================
+     */
+
+    function updateScenarioButtons() {
+      ['live', 'fear', 'peak'].forEach(sc => {
+        const btn = document.getElementById(`btn-sc-${sc}`);
+        if (!btn) return;
+        if (appState.scenario === sc) {
+          btn.className = 'sc-btn px-2 sm:px-3 py-1.5 rounded-lg transition-all bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white font-semibold whitespace-nowrap';
+        } else {
+          btn.className = 'sc-btn px-2 sm:px-3 py-1.5 rounded-lg transition-all text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white whitespace-nowrap';
+        }
+      });
+    }
+
+    function switchScenario(sc) {
+      if (sc === 'live') {
+        if (appState.liveSnapshot) {
+          appState.scenario = 'live';
+          appState.market = JSON.parse(JSON.stringify(appState.liveSnapshot.market));
+          appState.metrics = JSON.parse(JSON.stringify(appState.liveSnapshot.metrics));
+          appState.bonus = JSON.parse(JSON.stringify(appState.liveSnapshot.bonus));
+          updateScenarioButtons();
+          renderAll();
+          showToast('실시간 시장 데이터로 복귀했습니다.', 'info');
+        } else {
+          refreshAllData();
+        }
+        return;
+      }
+
+      const preset = SCENARIOS[sc];
+      if (!preset) return;
+      appState.scenario = sc;
+      appState.market = { ...preset.market };
+      Object.keys(preset.metrics).forEach(k => {
+        appState.metrics[k] = { ...appState.metrics[k], ...preset.metrics[k], sourceStatus: 'sim' };
+      });
+      Object.keys(preset.bonus).forEach(k => {
+        appState.bonus[k] = { ...appState.bonus[k], ...preset.bonus[k], sourceStatus: 'sim' };
+      });
+      updateScenarioButtons();
+      renderAll();
+      showToast(`${preset.label} 모드가 적용되었습니다.`, 'info');
+    }
+
+    function filterCards(filterType) {
+      appState.filter = filterType;
+      ['all', 'overheat', 'fear'].forEach(f => {
+        const btn = document.getElementById(`flt-${f}`);
+        if (f === filterType) {
+          btn.className = 'flt-btn shrink-0 px-3 py-2 sm:py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-semibold transition-all';
+        } else {
+          btn.className = 'flt-btn shrink-0 px-3 py-2 sm:py-1.5 rounded-xl bg-white dark:bg-panel text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 transition-all';
+        }
+      });
+      renderAll();
+    }
+
+    function openOverrideModal(focusSection = null) {
+      const m = appState.metrics;
+      document.getElementById('inp-fng-now').value = m.fng.now;
+      document.getElementById('inp-fng-7d').value = m.fng.avg7d;
+      document.getElementById('inp-rsi').value = m.weeklyRsi.value;
+      document.getElementById('inp-kimp').value = m.kimp.avg7d;
+      document.getElementById('inp-mayer').value = m.mayer.value;
+      document.getElementById('inp-funding').value = m.funding.avg7d;
+      document.getElementById('inp-wiki').value = m.wiki.ratio;
+      document.getElementById('inp-ios-cb').value = m.appRank.coinbase || 101;
+      document.getElementById('inp-ios-upbit').value = m.appRank.upbit || 101;
+      document.getElementById('inp-ios-bithumb').value = m.appRank.bithumb || 101;
+
+      const modal = document.getElementById('override-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      if (focusSection === 'apps') {
+        requestAnimationFrame(() => {
+          const appsEl = document.getElementById('modal-section-apps');
+          if (appsEl) appsEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      }
+    }
+
+    function closeOverrideModal() {
+      const modal = document.getElementById('override-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function applyManualOverrides() {
+      const num = (id, fallback) => {
+        const v = parseFloat(document.getElementById(id).value);
+        return Number.isNaN(v) ? fallback : v;
+      };
+      const parseRank = (id) => {
+        const v = parseInt(document.getElementById(id).value, 10);
+        return (!Number.isNaN(v) && v >= 1 && v <= 100) ? v : null;
+      };
+
+      const m = appState.metrics;
+      m.fng.now = clamp(Math.round(num('inp-fng-now', m.fng.now)), 0, 100);
+      m.fng.avg7d = clamp(num('inp-fng-7d', m.fng.avg7d), 0, 100);
+      m.fng.sourceStatus = 'manual';
+
+      m.weeklyRsi.value = clamp(num('inp-rsi', m.weeklyRsi.value), 0, 100);
+      m.weeklyRsi.sourceStatus = 'manual';
+
+      m.kimp.avg7d = num('inp-kimp', m.kimp.avg7d);
+      m.kimp.sourceStatus = 'manual';
+
+      m.mayer.value = clamp(num('inp-mayer', m.mayer.value), 0.1, 10);
+      m.mayer.sourceStatus = 'manual';
+
+      m.funding.avg7d = num('inp-funding', m.funding.avg7d);
+      m.funding.annualized = Number((m.funding.avg7d * 3 * 365).toFixed(1));
+      m.funding.sourceStatus = 'manual';
+
+      m.wiki.ratio = clamp(num('inp-wiki', m.wiki.ratio), 0.1, 20);
+      m.wiki.sourceStatus = 'manual';
+
+      m.appRank.coinbase = parseRank('inp-ios-cb');
+      m.appRank.upbit = parseRank('inp-ios-upbit');
+      m.appRank.bithumb = parseRank('inp-ios-bithumb');
+      m.appRank.sourceStatus = 'manual';
+
+      appState.scenario = 'manual';
+      updateScenarioButtons();
+      closeOverrideModal();
+      renderAll();
+      showToast('수동 보정 수치가 반영되었습니다.', 'success');
+    }
+
+    function resetToLive() {
+      closeOverrideModal();
+      switchScenario('live');
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+    }
+
+    // Copy clean text report using document.execCommand('copy') for iframe compatibility
+    function copySummaryReport() {
+      const analysis = evaluateAllIndicators();
+      const m = appState.metrics;
+      const ev = analysis.evaluated;
+      const zone = getZoneMeta(analysis.totalScore);
+      const report = [
+        `[크립토 시장 과열·공포 시그널 리포트]`,
+        `종합 온도: ${analysis.totalScore}/100 (${zone.title})`,
+        `발동 현황: 과열 ${analysis.counts.overheat}/7 · 공포(기회) ${analysis.counts.fear}/7`,
+        `────────────────────────`,
+        `1. 공포·탐욕 지수: ${m.fng.now} (7일평균 ${m.fng.avg7d}) → ${ev.fng.badge}`,
+        `2. 총시총 주봉 RSI(14): ${m.weeklyRsi.value.toFixed(1)} → ${ev.weeklyRsi.badge}`,
+        `3. 김치프리미엄 7D평균: ${m.kimp.avg7d >= 0 ? '+' : ''}${m.kimp.avg7d.toFixed(2)}% (F&G 7D≥50: ${ev.kimp.fngFilterPass ? '충족' : '미충족'}) → ${ev.kimp.badge}`,
+        `4. 메이어 배수: ${m.mayer.value.toFixed(2)}x (200D SMA $${m.mayer.sma200.toLocaleString()}) → ${ev.mayer.badge}`,
+        `5. BTC 펀딩비 7D평균: ${m.funding.avg7d >= 0 ? '+' : ''}${m.funding.avg7d.toFixed(4)}% → ${ev.funding.badge}`,
+        `6. 위키 조회수 배수: ${m.wiki.ratio.toFixed(2)}x → ${ev.wiki.badge}`,
+        `7. Apple App Store 순위: 코인베이스(${m.appRank.coinbase ? '#' + m.appRank.coinbase : '100+'}), 업비트(${m.appRank.upbit ? '#' + m.appRank.upbit : '100+'}), 빗썸(${m.appRank.bithumb ? '#' + m.appRank.bithumb : '100+'}) → ${ev.appRank.badge}`,
+      ].join('\n');
+
+      const textarea = document.createElement('textarea');
+      textarea.value = report;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('현재 시그널 리포트가 클립보드에 복사되었습니다.', 'success');
+      } catch (e) {
+        showToast('복사에 실패했습니다.', 'warn');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // Close modal when clicking backdrop
+    document.getElementById('override-modal').addEventListener('click', (e) => {
+      if (e.target.id === 'override-modal') closeOverrideModal();
+    });
+
+    // Boot Application
+    function bootApp() {
+      renderAll(); // Immediate skeleton/baseline paint
+      refreshAllData(true); // Kick off real-time API calls
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
+  </script>
+</body>
+</html>
